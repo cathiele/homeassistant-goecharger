@@ -118,6 +118,15 @@ class GoeChargerSwitch(CoordinatorEntity, SwitchEntity):
         return f"{self._chargername}_{self._attribute}"
 
     @property
+    def available(self):
+        """Return True if data for this charger has been fetched."""
+        return (
+            super().available
+            and self.coordinator.data is not None
+            and self._chargername in self.coordinator.data
+        )
+
+    @property
     def is_on(self):
         """Return the state of the switch."""
         return True if self.coordinator.data[self._chargername][self._attribute] == "on" else False
