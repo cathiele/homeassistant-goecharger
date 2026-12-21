@@ -7,15 +7,33 @@ on:
 
 jobs:
   pytest:
+    name: ${{ matrix.name }}
     runs-on: "ubuntu-latest"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Keep in sync with "homeassistant" in hacs.json.
+          - name: "Home Assistant 2025.11 (minimum)"
+            python-version: "3.13"
+            requirements: "requirements_test_min.txt"
+          # Newest Home Assistant release with a test package; Home Assistant
+          # 2026.3 and newer require Python 3.14.
+          - name: "Home Assistant latest"
+            python-version: "3.14"
+            requirements: "requirements_test.txt"
     steps:
       - uses: "actions/checkout@v7"
       - uses: "actions/setup-python@v7"
         with:
-          python-version: "3.13"
-          cache: "pip"
-          cache-dependency-path: "requirements_test.txt"
+          python-version: ${{ matrix.python-version }}
       - name: Install test dependencies
-        run: python -m pip install -r requirements_test.txt
+        run: |
+          python -m pip install -r ${{ matrix.requirements }}
+          # Use the dependency versions of the installed Home Assistant release.
+          constraints=$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')
+          python -m pip install -r ${{ matrix.requirements }} -c "$constraints"
+      - name: Show Home Assistant version
+        run: python -c "from homeassistant.const import __version__; print(__version__)"
       - name: Run tests
         run: python -m pytest

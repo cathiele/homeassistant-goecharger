@@ -1,0 +1,7 @@
+# Tests against the minimum Home Assistant version in hacs.json.
+# Keep pytest-homeassistant-custom-component in sync with it:
+# 0.13.294 = Home Assistant 2025.11.0
+pytest-homeassistant-custom-component==0.13.294
+# aiodns of Home Assistant 2025.11 does not work with pycares 5
+pycares<5
+goecharger==0.0.16
