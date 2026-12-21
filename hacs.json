@@ -2,5 +2,5 @@
   "name": "go-eCharger",
   "content_in_root": false,
   "render_readme": true,
-  "domains": ["switch", "sensor"]
+  "homeassistant": "2022.11.0"
 }
