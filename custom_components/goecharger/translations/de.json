@@ -84,5 +84,28 @@
                 }
             }
         }
+    },
+    "exceptions": {
+        "invalid_value": {
+            "message": "Kein gültiger Wert für \"{attribute}\": {value}"
+        },
+        "entity_not_found": {
+            "message": "Die für \"{attribute}\" angegebene Entität \"{entity_id}\" existiert nicht"
+        },
+        "invalid_entity_state": {
+            "message": "Der Zustand \"{state}\" von \"{entity_id}\" ist kein gültiger Wert für \"{attribute}\""
+        },
+        "charger_not_found": {
+            "message": "Kein Charger mit dem Namen \"{charger_name}\" gefunden!"
+        },
+        "update_failed": {
+            "message": "Der Charger \"{charger_name}\" konnte nicht aktualisiert werden: {error}"
+        },
+        "communication_error": {
+            "message": "Fehler bei der Verbindung mit dem Charger {charger_name}: {error}"
+        },
+        "no_status": {
+            "message": "Der Status des Chargers {charger_name} konnte nicht abgerufen werden"
+        }
     }
 }

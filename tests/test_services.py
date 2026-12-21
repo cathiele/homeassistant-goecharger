@@ -93,10 +93,12 @@ async def test_service_unknown_charger(
     """Test an unknown charger name is reported to the caller."""
     await _setup(hass)
 
-    with pytest.raises(ServiceValidationError, match="'unknown' not found"):
+    with pytest.raises(ServiceValidationError, match='"unknown" not found') as err:
         await hass.services.async_call(
             DOMAIN, service, {"charger_name": "unknown", **data}, blocking=True
         )
+    assert err.value.translation_domain == DOMAIN
+    assert err.value.translation_key == "charger_not_found"
     assert _payloads(mock_charger) == []
 
 
@@ -131,7 +133,7 @@ async def test_service_charger_unreachable(hass: HomeAssistant, mock_charger) ->
             "goecharger.goecharger.requests.get",
             side_effect=requests.exceptions.ConnectionError,
         ),
-        pytest.raises(HomeAssistantError, match=f"'{CHARGER_NAME}'"),
+        pytest.raises(HomeAssistantError, match=f'"{CHARGER_NAME}"'),
     ):
         await hass.services.async_call(
             DOMAIN, "set_max_current",
