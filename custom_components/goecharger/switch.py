@@ -1,11 +1,11 @@
 """Platform for go-eCharger switch integration."""
 import logging
 from homeassistant.components.switch import SwitchEntity
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant import core, config_entries
 from homeassistant.util import slugify
 
 from .const import DOMAIN, CONF_CHARGERS, CONF_NAME, CHARGER_API
+from .entity import GoeChargerEntity
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -69,29 +69,17 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
     async_add_entities(entities)
 
 
-class GoeChargerSwitch(CoordinatorEntity, SwitchEntity):
+class GoeChargerSwitch(GoeChargerEntity, SwitchEntity):
     def __init__(self, coordinator, hass, goeCharger, entity_id, chargerName, name, attribute):
         """Initialize the go-eCharger switch."""
-        super().__init__(coordinator)
+        super().__init__(coordinator, chargerName)
         self.entity_id = entity_id
-        self._chargername = chargerName
         self._name = name
         self._attribute = attribute
         self.hass = hass
         self._goeCharger = goeCharger
         self._state = None
 
-    @property
-    def device_info(self):
-        return {
-            "identifiers": {
-                # Serial numbers are unique identifiers within a specific domain
-                (DOMAIN, self._chargername)
-            },
-            "name": self.name,
-            "manufacturer": "go-e",
-            "model": "HOME",
-        }
 
     async def async_turn_on(self, **kwargs):
         """Turn the entity on."""
@@ -113,13 +101,6 @@ class GoeChargerSwitch(CoordinatorEntity, SwitchEntity):
         """Return the unique_id of the switch."""
         return f"{self._chargername}_{self._attribute}"
 
-    @property
-    def available(self):
-        """Return True if data for this charger has been fetched."""
-        return (
-            super().available
-            and self.coordinator.data is not None
-        )
 
     @property
     def is_on(self):

@@ -7,7 +7,6 @@ from homeassistant.const import (
 
 from homeassistant import core, config_entries
 from homeassistant.util import slugify
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.components.sensor import (
     SensorStateClass,
     SensorDeviceClass,
@@ -16,6 +15,7 @@ from homeassistant.components.sensor import (
 
 
 from .const import CONF_CHARGERS, DOMAIN, CONF_NAME, CONF_CORRECTION_FACTOR
+from .entity import GoeChargerEntity
 
 AMPERE = 'A'
 VOLT = 'V'
@@ -220,12 +220,11 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
     async_add_entities(entities)
 
 
-class GoeChargerSensor(CoordinatorEntity, SensorEntity):
+class GoeChargerSensor(GoeChargerEntity, SensorEntity):
     def __init__(self, coordinator, entity_id, chargerName, name, attribute, unit, stateClass, deviceClass, correctionFactor):
         """Initialize the go-eCharger sensor."""
 
-        super().__init__(coordinator)
-        self._chargername = chargerName
+        super().__init__(coordinator, chargerName)
         self.entity_id = entity_id
         self._name = name
         self._attribute = attribute
@@ -235,17 +234,6 @@ class GoeChargerSensor(CoordinatorEntity, SensorEntity):
         self.correctionFactor = correctionFactor
 
 
-    @property
-    def device_info(self):
-        return {
-            "identifiers": {
-                # Serial numbers are unique identifiers within a specific domain
-                (DOMAIN, self._chargername)
-            },
-            "name": self._chargername,
-            "manufacturer": "go-e",
-            "model": "HOME",
-        }
 
     @property
     def name(self):
@@ -257,13 +245,6 @@ class GoeChargerSensor(CoordinatorEntity, SensorEntity):
         """Return the unique_id of the sensor."""
         return f"{self._chargername}_{self._attribute}"
 
-    @property
-    def available(self):
-        """Return True if data for this charger has been fetched."""
-        return (
-            super().available
-            and self.coordinator.data is not None
-        )
 
     @property
     def state(self):
