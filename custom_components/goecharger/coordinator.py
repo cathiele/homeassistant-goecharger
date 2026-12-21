@@ -6,7 +6,8 @@ import logging
 
 import requests
 
-from homeassistant.core import HomeAssistant
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -110,3 +111,15 @@ class GoeChargerCoordinator(DataUpdateCoordinator):
         if status.get("car_status", "unknown") == "unknown":
             raise UpdateFailed(f"Unable to fetch state for charger {self.charger_name}")
         return status
+
+
+type GoeChargerConfigEntry = ConfigEntry[GoeChargerCoordinator]
+
+
+@callback
+def async_get_coordinators(hass: HomeAssistant) -> dict[str, GoeChargerCoordinator]:
+    """Return the coordinators of all chargers by name (YAML and UI)."""
+    coordinators = dict(hass.data.get(DOMAIN, {}).get("coordinators", {}))
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        coordinators[entry.runtime_data.charger_name] = entry.runtime_data
+    return coordinators

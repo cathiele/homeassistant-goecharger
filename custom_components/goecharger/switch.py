@@ -20,16 +20,16 @@ async def async_setup_entry(
     config = config_entry.as_dict()["data"]
 
     chargerName = config[CONF_NAME]
-    chargerApi = hass.data[DOMAIN]["api"][chargerName]
+    coordinator = config_entry.runtime_data
 
     entities = []
 
     attribute = "allow_charging"
     entities.append(
         GoeChargerSwitch(
-            hass.data[DOMAIN]["coordinators"][chargerName],
+            coordinator,
             hass,
-            chargerApi,
+            coordinator.api,
             f"switch.goecharger_{slugify(chargerName)}_{attribute}",
             chargerName,
             "Charging allowed",

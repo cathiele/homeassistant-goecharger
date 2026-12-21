@@ -17,8 +17,10 @@ from goecharger import GoeCharger
 from .coordinator import (
     DEFAULT_UPDATE_INTERVAL,
     MIN_UPDATE_INTERVAL,
+    GoeChargerConfigEntry,
     GoeChargerCoordinator,
     RecordingGoeCharger,
+    async_get_coordinators,
     update_interval_from_seconds,
 )
 
@@ -68,7 +70,7 @@ CONFIG_SCHEMA = vol.Schema(
 )
 
 
-async def async_setup_entry(hass, config):
+async def async_setup_entry(hass, config: GoeChargerConfigEntry):
     _LOGGER.debug("async_Setup_entry")
     _LOGGER.debug(repr(config.data))
 
@@ -84,8 +86,7 @@ async def async_setup_entry(hass, config):
     # Assistant then retries the setup in the background.
     await coordinator.async_config_entry_first_refresh()
 
-    hass.data[DOMAIN]["api"][name] = charger
-    hass.data[DOMAIN]["coordinators"][name] = coordinator
+    config.runtime_data = coordinator
 
     # Entries created before the config flow checked the charger have no
     # unique ID: use the serial number, so the charger cannot be added twice.
@@ -100,15 +101,9 @@ async def async_setup_entry(hass, config):
     return True
 
 
-async def async_unload_entry(hass, entry):
+async def async_unload_entry(hass, entry: GoeChargerConfigEntry):
     _LOGGER.debug(f"Unloading charger '{entry.data[CONF_NAME]}")
-    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        return False
-
-    name = entry.data[CONF_NAME]
-    hass.data[DOMAIN]["api"].pop(name, None)
-    hass.data[DOMAIN]["coordinators"].pop(name, None)
-    return True
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
 async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
@@ -153,7 +148,8 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
                 hass, chargerName, goeCharger, scan_interval
             )
 
-    hass.data[DOMAIN]["api"] = chargerApi
+    # Chargers from configuration.yaml; chargers set up in the UI keep their
+    # coordinator in the config entry (runtime_data).
     hass.data[DOMAIN]["coordinators"] = coordinators
 
     for coordinator in coordinators.values():
@@ -161,9 +157,10 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
 
     async def async_refresh_chargers(chargerName=None):
         """Refresh the status of one charger or of all chargers."""
-        names = [chargerName] if chargerName else list(hass.data[DOMAIN]["coordinators"])
+        coordinators = async_get_coordinators(hass)
+        names = [chargerName] if chargerName else list(coordinators)
         for name in names:
-            coordinator = hass.data[DOMAIN]["coordinators"].get(name)
+            coordinator = coordinators.get(name)
             if coordinator is not None:
                 await coordinator.async_request_refresh()
 
@@ -191,7 +188,10 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
 
     async def async_set_on_chargers(chargerNameInput, method, value):
         """Call a setter on one charger or, without a name, on all chargers."""
-        chargers = hass.data[DOMAIN]["api"]
+        chargers = {
+            name: coordinator.api
+            for name, coordinator in async_get_coordinators(hass).items()
+        }
         if chargerNameInput:
             if chargerNameInput not in chargers:
                 raise ServiceValidationError(

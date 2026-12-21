@@ -10,8 +10,6 @@ from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_NAME, DOMAIN
-
 # Mapped status (as shown by the sensors) and config entry data.
 TO_REDACT = {CONF_HOST, "serial_number", "wifi_ssid"}
 
@@ -77,7 +75,7 @@ async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> dict:
     """Return diagnostics for a config entry."""
-    coordinator = hass.data[DOMAIN]["coordinators"][entry.data[CONF_NAME]]
+    coordinator = entry.runtime_data
     host = entry.data[CONF_HOST]
     fixture = await hass.async_add_executor_job(_request_fixture, host)
     if "error" in fixture:

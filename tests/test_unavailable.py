@@ -16,6 +16,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.goecharger.const import DOMAIN
+from custom_components.goecharger.coordinator import async_get_coordinators
 
 from .conftest import load_status
 from .const import CHARGER_NAME, FIXTURE_IDLE, MOCK_CONFIG_ENTRY_DATA
@@ -53,7 +54,7 @@ async def test_charger_unreachable_at_startup(
         entry = await _setup(hass)
 
     assert entry.state is ConfigEntryState.SETUP_RETRY
-    assert CHARGER_NAME not in hass.data[DOMAIN]["api"]
+    assert CHARGER_NAME not in async_get_coordinators(hass)
     assert "KeyError" not in caplog.text
 
 

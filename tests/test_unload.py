@@ -6,6 +6,7 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.goecharger.const import DOMAIN
+from custom_components.goecharger.coordinator import async_get_coordinators
 
 from .const import CHARGER_NAME, MOCK_CONFIG_ENTRY_DATA
 
@@ -23,7 +24,7 @@ async def test_unload_and_reload_entry(hass: HomeAssistant, mock_charger) -> Non
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.NOT_LOADED
-    assert CHARGER_NAME not in hass.data[DOMAIN]["api"]
+    assert CHARGER_NAME not in async_get_coordinators(hass)
     for entity_id in (
         f"sensor.goecharger_{CHARGER_NAME}_car_status",
         f"switch.goecharger_{CHARGER_NAME}_allow_charging",
