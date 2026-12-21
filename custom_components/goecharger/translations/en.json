@@ -4,16 +4,27 @@
         "step": {
             "user": {
                 "title": "go-eCharger Setup",
-			          "description": "If you need help with the configuration have a look here: {docs_url}",
+                "description": "If you need help with the configuration have a look here: {docs_url}",
                 "data": {
                     "host": "Hostname or IP-Address in the local network",
                     "name": "uniq name of the charger",
                     "scan_interval": "Pollinterval in seconds",
                     "correction_factor": "correction Factor for incorrect Voltage measurement"
+                },
+                "data_description": {
+                    "host": "IP address or hostname of the charger. The local HTTP API (API v1) must be enabled in the go-e app.",
+                    "name": "Unique name of the charger. It is used in the entity IDs, e.g. sensor.goecharger_wallbox_car_status for the name wallbox.",
+                    "scan_interval": "How often the status is read from the charger (minimum 10 seconds).",
+                    "correction_factor": "Factor applied to the corrected energy sensors, e.g. 1.0 for no correction."
                 }
             }
         },
         "abort": {
+            "already_configured": "This charger is already configured."
+        },
+        "error": {
+            "cannot_connect": "Unable to connect to the charger. Check the address and that the local HTTP API (API v1) is enabled.",
+            "name_exists": "A charger with this name is already configured."
         }
     },
     "services": {
