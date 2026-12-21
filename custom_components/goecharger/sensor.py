@@ -6,6 +6,11 @@ from homeassistant.const import (
 )
 
 from homeassistant import core, config_entries
+
+try:
+    from homeassistant.const import EntityCategory
+except ImportError:  # older Home Assistant versions
+    from homeassistant.helpers.entity import EntityCategory
 from homeassistant.util import slugify
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.components.sensor import (
@@ -94,6 +99,29 @@ _sensorDeviceClass = {
     'energy_total_corrected': SensorDeviceClass.ENERGY,
     'current_session_charged_energy': SensorDeviceClass.ENERGY,
     'current_session_charged_energy_corrected': SensorDeviceClass.ENERGY
+}
+
+# Technical details: shown under "Diagnostic" on the device page and not
+# added to automatically generated dashboards.
+_diagnosticSensors = {
+    'pre_contactor_l1',
+    'pre_contactor_l2',
+    'pre_contactor_l3',
+    'post_contactor_l1',
+    'post_contactor_l2',
+    'post_contactor_l3',
+    'charger_temp0',
+    'charger_temp1',
+    'charger_temp2',
+    'charger_temp3',
+    'adapter',
+    'wifi',
+    'firmware',
+    'serial_number',
+    'wifi_ssid',
+    'wifi_enabled',
+    'timezone_offset',
+    'timezone_dst_offset',
 }
 
 _sensors = [
@@ -233,6 +261,8 @@ class GoeChargerSensor(CoordinatorEntity, SensorEntity):
         self._attr_state_class = stateClass
         self._attr_device_class = deviceClass
         self.correctionFactor = correctionFactor
+        if attribute in _diagnosticSensors:
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
 
     @property
