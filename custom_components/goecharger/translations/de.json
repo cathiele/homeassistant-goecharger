@@ -55,6 +55,12 @@
                     "automatic": "Entriegeln, wenn das Laden beendet ist",
                     "locked": "Immer verriegelt"
                 }
+            },
+            "stop_mode": {
+                "state": {
+                    "manual": "Manuell",
+                    "kwh_based": "Stoppen, wenn das Ladelimit erreicht ist"
+                }
             }
         }
     },

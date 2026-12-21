@@ -22,7 +22,9 @@ def _placeholders(message: str) -> set[str]:
 def test_every_exception_key_is_translated() -> None:
     """Test each translation_key raised in the code has an English text."""
     code = "\n".join(path.read_text() for path in COMPONENT.glob("*.py"))
-    keys = set(re.findall(r'translation_key="([a-z_]+)"', code))
+    keys = set(
+        re.findall(r'translation_domain=DOMAIN,\s*translation_key="([a-z_]+)"', code)
+    )
     assert keys
     assert keys <= set(_load("en")["exceptions"])
 

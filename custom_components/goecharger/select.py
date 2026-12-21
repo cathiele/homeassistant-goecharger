@@ -1,6 +1,9 @@
 """Select entities to change the settings of a go-eCharger."""
 
-from homeassistant.components.select import SelectEntity
+from dataclasses import dataclass
+from typing import Any
+
+from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -22,6 +25,61 @@ CABLE_LOCK_MODES = {
     "locked": GoeCharger.CableLockMode.LOCKED,
 }
 
+# Option of the select -> value of the charger (stp): stop charging manually
+# or when the charge limit is reached.
+STOP_MODES = {
+    "manual": False,
+    "kwh_based": True,
+}
+
+
+@dataclass(frozen=True, kw_only=True)
+class GoeChargerSelectDescription(SelectEntityDescription):
+    """Setting of the charger that is changed with a select."""
+
+    value_key: str
+    setter: str
+    # Option -> value written with the setter
+    values: dict[str, Any]
+    # Option -> value in the charger's status
+    states: dict[str, Any]
+
+
+SELECTS = (
+    GoeChargerSelectDescription(
+        key="cable_lock_mode",
+        name="Cable lock mode",
+        translation_key="cable_lock_mode",
+        value_key="cable_lock_mode",
+        setter="setCableLockMode",
+        values=CABLE_LOCK_MODES,
+        states={option: mode.value for option, mode in CABLE_LOCK_MODES.items()},
+        options=list(CABLE_LOCK_MODES),
+        entity_category=EntityCategory.CONFIG,
+    ),
+    GoeChargerSelectDescription(
+        key="stop_mode",
+        name="Stop mode",
+        translation_key="stop_mode",
+        value_key="stop_mode",
+        setter="setAutoStop",
+        values=STOP_MODES,
+        # Texts of the stop mode sensor
+        states={
+            "manual": GoeCharger.GO_STOP_MODE["0"],
+            "kwh_based": GoeCharger.GO_STOP_MODE["2"],
+        },
+        options=list(STOP_MODES),
+    ),
+)
+
+
+def _create_selects(coordinator: GoeChargerCoordinator, chargerName: str):
+    return [
+        GoeChargerSelect(coordinator, chargerName, description)
+        for description in SELECTS
+    ]
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -30,11 +88,7 @@ async def async_setup_entry(
 ) -> None:
     """Set up the selects of a charger set up in the UI."""
     async_add_entities(
-        [
-            GoeChargerCableLockModeSelect(
-                config_entry.runtime_data, config_entry.data[CONF_NAME]
-            )
-        ]
+        _create_selects(config_entry.runtime_data, config_entry.data[CONF_NAME])
     )
 
 
@@ -42,40 +96,43 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
     """Set up the selects of chargers from configuration.yaml."""
     if discovery_info is None:
         return
-    async_add_entities(
-        [
-            GoeChargerCableLockModeSelect(
-                hass.data[DOMAIN]["coordinators"][charger[0][CONF_NAME]],
-                charger[0][CONF_NAME],
-            )
-            for charger in discovery_info[CONF_CHARGERS]
-        ]
-    )
+    entities = []
+    for charger in discovery_info[CONF_CHARGERS]:
+        chargerName = charger[0][CONF_NAME]
+        entities.extend(
+            _create_selects(hass.data[DOMAIN]["coordinators"][chargerName], chargerName)
+        )
+    async_add_entities(entities)
 
 
-class GoeChargerCableLockModeSelect(GoeChargerEntity, SelectEntity):
-    """Cable lock mode of a charger."""
+class GoeChargerSelect(GoeChargerEntity, SelectEntity):
+    """Setting of a charger as select."""
 
-    _attr_name = "Cable lock mode"
-    _attr_translation_key = "cable_lock_mode"
-    _attr_options = list(CABLE_LOCK_MODES)
-    _attr_entity_category = EntityCategory.CONFIG
+    entity_description: GoeChargerSelectDescription
 
-    def __init__(self, coordinator: GoeChargerCoordinator, chargerName: str) -> None:
+    def __init__(
+        self,
+        coordinator: GoeChargerCoordinator,
+        chargerName: str,
+        description: GoeChargerSelectDescription,
+    ) -> None:
         """Initialize the select."""
         super().__init__(coordinator, chargerName)
-        self.entity_id = f"select.goecharger_{slugify(chargerName)}_cable_lock_mode"
-        self._attr_unique_id = f"{chargerName}_cable_lock_mode"
+        self.entity_description = description
+        self.entity_id = f"select.goecharger_{slugify(chargerName)}_{description.key}"
+        self._attr_unique_id = f"{chargerName}_{description.key}"
 
     @property
     def current_option(self) -> str | None:
-        """Return the current cable lock mode."""
-        value = self.coordinator.data.get("cable_lock_mode")
-        for option, mode in CABLE_LOCK_MODES.items():
-            if mode.value == value:
+        """Return the current setting."""
+        value = self.coordinator.data.get(self.entity_description.value_key)
+        for option, state in self.entity_description.states.items():
+            if state == value:
                 return option
         return None
 
     async def async_select_option(self, option: str) -> None:
-        """Write the cable lock mode to the charger."""
-        await self.async_write_setting("setCableLockMode", CABLE_LOCK_MODES[option])
+        """Write the setting to the charger."""
+        await self.async_write_setting(
+            self.entity_description.setter, self.entity_description.values[option]
+        )

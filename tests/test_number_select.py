@@ -19,7 +19,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.goecharger.const import CONF_MAX_CURRENT_LIMIT, DOMAIN
 from custom_components.goecharger.coordinator import async_get_coordinators
 from custom_components.goecharger.number import _max_current_limit
-from custom_components.goecharger.select import CABLE_LOCK_MODES
+from custom_components.goecharger.select import SELECTS
 
 from .conftest import load_status
 from .const import CHARGER_HOST, CHARGER_NAME, FIXTURE_IDLE, MOCK_CONFIG_ENTRY_DATA
@@ -28,6 +28,7 @@ MAX_CURRENT = f"number.goecharger_{CHARGER_NAME}_max_current"
 ABSOLUTE_MAX_CURRENT = f"number.goecharger_{CHARGER_NAME}_absolute_max_current"
 CHARGE_LIMIT = f"number.goecharger_{CHARGER_NAME}_charge_limit"
 CABLE_LOCK_MODE = f"select.goecharger_{CHARGER_NAME}_cable_lock_mode"
+STOP_MODE = f"select.goecharger_{CHARGER_NAME}_stop_mode"
 
 
 async def _setup(hass: HomeAssistant, **data) -> None:
@@ -71,6 +72,7 @@ async def test_states(hass: HomeAssistant, mock_charger) -> None:
         (CHARGE_LIMIT, None),
         (ABSOLUTE_MAX_CURRENT, EntityCategory.CONFIG),
         (CABLE_LOCK_MODE, EntityCategory.CONFIG),
+        (STOP_MODE, None),
     ],
 )
 async def test_entity_category(
@@ -182,9 +184,41 @@ async def test_select_cable_lock_mode(
     assert payload in _payloads(mock_charger)
 
 
-async def test_select_state_from_charger(hass: HomeAssistant, mock_charger) -> None:
-    """Test the select shows the cable lock mode reported by the charger."""
-    status = {**load_status(FIXTURE_IDLE), "ust": 2}
+@pytest.mark.parametrize(
+    ("option", "payload"), [("manual", "stp=0"), ("kwh_based", "stp=2")]
+)
+async def test_select_stop_mode(
+    hass: HomeAssistant, mock_charger, option: str, payload: str
+) -> None:
+    """Test selecting a stop mode writes it to the charger."""
+    await _setup(hass)
+
+    state = hass.states.get(STOP_MODE)
+    assert state.state == "manual"
+    assert state.attributes[ATTR_OPTIONS] == ["manual", "kwh_based"]
+
+    await hass.services.async_call(
+        "select", SERVICE_SELECT_OPTION,
+        {ATTR_ENTITY_ID: STOP_MODE, ATTR_OPTION: option}, blocking=True,
+    )
+
+    assert payload in _payloads(mock_charger)
+
+
+@pytest.mark.parametrize(
+    ("status", "entity_id", "expected"),
+    [
+        ({"ust": 2}, CABLE_LOCK_MODE, "locked"),
+        ({"stp": 2}, STOP_MODE, "kwh_based"),
+        # Not a known stop mode of API v1
+        ({"stp": 1}, STOP_MODE, "unknown"),
+    ],
+)
+async def test_select_state_from_charger(
+    hass: HomeAssistant, mock_charger, status: dict, entity_id: str, expected: str
+) -> None:
+    """Test the selects show the setting reported by the charger."""
+    status = {**load_status(FIXTURE_IDLE), **{k: str(v) for k, v in status.items()}}
 
     def fake_get(url, *args, **kwargs):
         response = MagicMock()
@@ -194,7 +228,7 @@ async def test_select_state_from_charger(hass: HomeAssistant, mock_charger) -> N
     mock_charger.side_effect = fake_get
     await _setup(hass)
 
-    assert hass.states.get(CABLE_LOCK_MODE).state == "locked"
+    assert hass.states.get(entity_id).state == expected
 
 
 async def test_set_charger_unreachable(hass: HomeAssistant, mock_charger) -> None:
@@ -220,7 +254,9 @@ async def test_yaml_charger(hass: HomeAssistant, mock_charger) -> None:
     )
     await hass.async_block_till_done()
 
-    for entity_id in (MAX_CURRENT, ABSOLUTE_MAX_CURRENT, CHARGE_LIMIT, CABLE_LOCK_MODE):
+    for entity_id in (
+        MAX_CURRENT, ABSOLUTE_MAX_CURRENT, CHARGE_LIMIT, CABLE_LOCK_MODE, STOP_MODE
+    ):
         assert hass.states.get(entity_id) is not None, entity_id
 
     await hass.services.async_call(
@@ -235,13 +271,15 @@ async def test_yaml_charger(hass: HomeAssistant, mock_charger) -> None:
 
 
 @pytest.mark.parametrize("language", ["en", "de"])
-def test_cable_lock_mode_translations(language: str) -> None:
-    """Test every option of the cable lock mode has a text."""
+@pytest.mark.parametrize("description", SELECTS, ids=lambda d: d.key)
+def test_select_translations(language: str, description) -> None:
+    """Test every option of the selects has a text."""
     path = (
         Path(__file__).parent.parent
         / "custom_components" / "goecharger" / "translations" / f"{language}.json"
     )
     states = json.loads(path.read_text(encoding="utf-8"))["entity"]["select"][
-        "cable_lock_mode"
+        description.translation_key
     ]["state"]
-    assert set(states) == set(CABLE_LOCK_MODES)
+    assert set(states) == set(description.options)
+    assert set(description.values) == set(description.states) == set(states)
