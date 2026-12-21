@@ -23,6 +23,8 @@ CHARGE_LIMIT = "charge_limit"
 SET_MAX_CURRENT_ATTR = "max_current"
 CHARGER_NAME_ATTR = "charger_name"
 
+PLATFORMS = ["sensor", "switch"]
+
 MIN_UPDATE_INTERVAL = timedelta(seconds=10)
 DEFAULT_UPDATE_INTERVAL = timedelta(seconds=20)
 
@@ -66,18 +68,20 @@ async def async_setup_entry(hass, config):
 
     await hass.data[DOMAIN]["coordinator"].async_refresh()
 
-    hass.async_create_task(
-        hass.config_entries.async_forward_entry_setups(config, ["sensor"])
-    )
-    hass.async_create_task(
-        hass.config_entries.async_forward_entry_setups(config, ["switch"])
-    )
+    await hass.config_entries.async_forward_entry_setups(config, PLATFORMS)
     return True
 
 
 async def async_unload_entry(hass, entry):
     _LOGGER.debug(f"Unloading charger '{entry.data[CONF_NAME]}")
-    hass.data[DOMAIN]["api"].pop(entry.data[CONF_NAME])
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+
+    name = entry.data[CONF_NAME]
+    hass.data[DOMAIN]["api"].pop(name, None)
+    coordinator_data = hass.data[DOMAIN]["coordinator"].data
+    if coordinator_data:
+        coordinator_data.pop(name, None)
     return True
 
 
