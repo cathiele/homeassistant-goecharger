@@ -1,5 +1,8 @@
 """Base entity for go-eCharger."""
 
+import requests
+
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
@@ -29,3 +32,20 @@ class GoeChargerEntity(CoordinatorEntity):
     def available(self) -> bool:
         """Return True if the charger's status is known."""
         return super().available and self.coordinator.data is not None
+
+    async def async_write_setting(self, method: str, value) -> None:
+        """Write a setting with a library setter and refresh the status."""
+        try:
+            await self.hass.async_add_executor_job(
+                getattr(self.coordinator.api, method), value
+            )
+        except (requests.exceptions.RequestException, ValueError) as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="update_failed",
+                translation_placeholders={
+                    "charger_name": self._chargername,
+                    "error": str(err),
+                },
+            ) from err
+        await self.coordinator.async_request_refresh()

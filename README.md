@@ -11,6 +11,7 @@ Integration for Homeassistant to view and Control the go-eCharger for electric V
 - set charge limit in kWh (0.1 kWh steps)
 - set max current for charging in ampere (6-32A)
 - set absolute maximum current for charging (max can not be set higher than "absolute max")
+- change max current, absolute max current, charge limit and cable lock mode directly on the dashboard (number and select entities, see [Settings](#settings))
 - no cloud connection needed to control the charger - only local ip-access needed.
 - correction factor for older devices which often present 5-10% lower voltage and therefore energy values
 
@@ -41,6 +42,27 @@ goecharger:
       host: <ip or hostname of charger 2>
       correction_factor: factor for correction for total and session charged 
 ```
+
+# Settings
+
+Each charger has these entities to change its settings (`<name>` is the name of the charger):
+
+| Entity | Setting | Range |
+|---|---|---|
+| `number.goecharger_<name>_max_current` | Max current (temporary, not written to the charger's flash memory) | 6 A up to the lowest of: absolute max current, current coding of the connected cable, 16 A with the 16 A adapter |
+| `number.goecharger_<name>_absolute_max_current` | Absolute max current | 6 A up to the highest current of the charger |
+| `number.goecharger_<name>_charge_limit` | Charge limit, `0` = no limit | 0–100 kWh |
+| `select.goecharger_<name>_cable_lock_mode` | Cable lock mode | locked while a car is connected / unlock when charging is finished / always locked |
+
+The services (`goecharger.set_max_current`, `goecharger.set_absolute_max_current`, `goecharger.set_charge_limit`, `goecharger.set_cable_lock_mode`) keep working, e.g. for automations.
+
+## Highest current of the charger (11 kW / 22 kW)
+
+The charger does not report whether it is an 11 kW (16 A) or a 22 kW (32 A) model. The default is 32 A. For an 11 kW charger, choose **16 A (11 kW)**, so the entities do not offer currents above 16 A:
+- when adding the charger, or
+- later: Settings → Devices & services → go-eCharger → ⋮ (next to the charger) → **Reconfigure**. There you can also change the address, poll interval and correction factor.
+
+Chargers configured in `configuration.yaml` always allow up to 32 A.
 
 # Troubleshooting and reporting issues
 
@@ -75,82 +97,7 @@ Recordings of other hardware or firmware versions also help to extend the tests:
 
 # Example Config
 
-## `configuration.yaml`
-
-```yaml
-input_number:
-  goecharger_charge_limit:
-    name: Charge limit (kWh)
-    min: 0
-    max: 10
-    step: 1
-
-input_select:
-  goecharger_max_current:
-    name: Max current
-    options:
-      - 6
-      - 10
-      - 16
-      - 20
-      - 24
-      - 32
-```
-
-## `automations.yaml`
-
-**Important: Replace `111111` with your chargers name.**
-
-```yaml
-- id: '1576914483212'
-  alias: 'goecharger: set max current on charger based on input select'
-  description: ''
-  trigger:
-  - entity_id: input_select.goecharger_max_current
-    platform: state
-  condition: []
-  action:
-  - data_template:
-      max_current: '{{ states(''input_select.goecharger_max_current'') }}'
-    service: goecharger.set_max_current
-- id: '1576915266692'
-  alias: 'goecharger: set max_current input_select based on charger value'
-  description: ''
-  trigger:
-  - entity_id: sensor.goecharger_111111_charger_max_current
-    platform: state
-  condition: []
-  action:
-  - data_template:
-      entity_id: input_select.goecharger_max_current
-      option: '{{ states.sensor.goecharger_111111_charger_max_current.state }}'
-    service: input_select.select_option
-- id: '1577036409850'
-  alias: 'goecharger: set charge limit based on input'
-  description: ''
-  trigger:
-  - entity_id: input_number.goecharger_charge_limit
-    platform: state
-  condition: []
-  action:
-  - data_template:
-      charge_limit: '{{ states(''input_number.goecharger_charge_limit'') }}'
-    service: goecharger.set_charge_limit
-- id: '1577036687192'
-  alias: 'goecharger: set charge_limit input based on charger'
-  description: ''
-  trigger:
-  - entity_id: sensor.goecharger_111111_charge_limit
-    platform: state
-  condition: []
-  action:
-  - data_template:
-      entity_id: input_number.goecharger_charge_limit
-      value: '{{ states.sensor.goecharger_111111_charge_limit.state }}'
-    service: input_number.set_value
-```
-
-## Lovcelace-UI Card Example
+## Lovelace-UI Card Example
 
 **Important: Replace `111111` with your chargers name.**
 
@@ -158,8 +105,8 @@ input_select:
 cards:
 entities:
   - entity: switch.goecharger_111111_allow_charging
-  - entity: input_number.goecharger_charge_limit
-  - entity: input_select.goecharger_max_current
+  - entity: number.goecharger_111111_charge_limit
+  - entity: number.goecharger_111111_max_current
   - entity: sensor.goecharger_111111_car_status
   - entity: sensor.goecharger_111111_charger_temp
   - entity: sensor.goecharger_111111_current_session_charged_energy

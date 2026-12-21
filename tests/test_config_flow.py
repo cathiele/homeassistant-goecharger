@@ -1,19 +1,24 @@
 """Tests for the go-eCharger config flow."""
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
 
 from homeassistant import config_entries
-from homeassistant.const import CONF_HOST
+from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.goecharger.const import CONF_NAME, DOMAIN
+from custom_components.goecharger.const import (
+    CONF_MAX_CURRENT_LIMIT,
+    CONF_NAME,
+    DOMAIN,
+)
 
-from .const import CHARGER_NAME, MOCK_CONFIG_ENTRY_DATA
+from .conftest import load_status
+from .const import CHARGER_NAME, FIXTURE_IDLE, MOCK_CONFIG_ENTRY_DATA
 
 # Serial number in the recorded (anonymized) status fixtures.
 SERIAL = "000000"
@@ -38,8 +43,21 @@ async def test_user_flow_creates_entry(hass: HomeAssistant, mock_charger) -> Non
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == CHARGER_NAME
-    assert result["data"] == MOCK_CONFIG_ENTRY_DATA
+    # 32 A unless the user limits it to 16 A.
+    assert result["data"] == {**MOCK_CONFIG_ENTRY_DATA, CONF_MAX_CURRENT_LIMIT: 32}
     assert result["result"].unique_id == SERIAL
+
+
+async def test_user_flow_max_current_limit(hass: HomeAssistant, mock_charger) -> None:
+    """Test a 16 A charger can be set up."""
+    result = await _start(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**MOCK_CONFIG_ENTRY_DATA, CONF_MAX_CURRENT_LIMIT: "16"}
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_MAX_CURRENT_LIMIT] == 16
 
 
 @pytest.mark.parametrize(
@@ -136,3 +154,120 @@ async def test_duplicate_existing_entries_keep_working(
 
     assert second.unique_id is None
     assert hass.states.get(f"sensor.goecharger_{CHARGER_NAME}_car_status")
+
+
+async def _setup_entry(hass: HomeAssistant, unique_id: str | None = SERIAL):
+    entry = MockConfigEntry(
+        domain=DOMAIN, title=CHARGER_NAME, unique_id=unique_id,
+        data=MOCK_CONFIG_ENTRY_DATA,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+NEW_HOST = "192.168.1.20"
+
+
+def _answer_new_host(mock_charger) -> None:
+    """Let the charger answer at its new address too."""
+    status = load_status(FIXTURE_IDLE)
+
+    def fake_get(url, *args, **kwargs):
+        response = MagicMock()
+        response.json.return_value = status
+        return response
+
+    mock_charger.side_effect = fake_get
+
+
+RECONFIGURE_INPUT = {
+    CONF_HOST: NEW_HOST,
+    CONF_SCAN_INTERVAL: 30,
+    "correction_factor": "1.1",
+    CONF_MAX_CURRENT_LIMIT: "16",
+}
+
+
+@pytest.mark.parametrize("unique_id", [SERIAL, None])
+async def test_reconfigure(
+    hass: HomeAssistant, mock_charger, unique_id: str | None
+) -> None:
+    """Test the address and settings can be changed, but not the name."""
+    entry = await _setup_entry(hass, unique_id)
+
+    result = await entry.start_reconfigure_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure"
+    assert CONF_NAME not in result["data_schema"].schema
+
+    _answer_new_host(mock_charger)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], RECONFIGURE_INPUT
+    )
+    await hass.async_block_till_done()
+    # The new address was checked and is used after the reload.
+    assert mock_charger.call_args.args[0] == f"http://{NEW_HOST}/status"
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data == {
+        **MOCK_CONFIG_ENTRY_DATA,
+        **RECONFIGURE_INPUT,
+        CONF_MAX_CURRENT_LIMIT: 16,
+    }
+    assert entry.title == CHARGER_NAME
+    # Reloaded with the new limit.
+    state = hass.states.get(f"number.goecharger_{CHARGER_NAME}_absolute_max_current")
+    assert state.attributes["max"] == 16
+
+
+async def test_reconfigure_shows_current_values(
+    hass: HomeAssistant, mock_charger
+) -> None:
+    """Test the form is filled with the current settings."""
+    entry = await _setup_entry(hass)
+
+    result = await entry.start_reconfigure_flow(hass)
+
+    suggested = {
+        str(key): key.description["suggested_value"]
+        for key in result["data_schema"].schema
+    }
+    assert suggested[CONF_HOST] == MOCK_CONFIG_ENTRY_DATA[CONF_HOST]
+    # Entries without the setting allow 32 A.
+    assert suggested[CONF_MAX_CURRENT_LIMIT] == "32"
+
+
+async def test_reconfigure_cannot_connect(hass: HomeAssistant, mock_charger) -> None:
+    """Test the form is shown again when the charger cannot be reached."""
+    entry = await _setup_entry(hass)
+    result = await entry.start_reconfigure_flow(hass)
+
+    with patch(
+        "goecharger.goecharger.requests.get",
+        side_effect=requests.exceptions.ConnectionError,
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], RECONFIGURE_INPUT
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert entry.data == MOCK_CONFIG_ENTRY_DATA
+
+
+async def test_reconfigure_wrong_charger(hass: HomeAssistant, mock_charger) -> None:
+    """Test the address cannot be changed to another charger."""
+    entry = await _setup_entry(hass, "other-serial")
+    result = await entry.start_reconfigure_flow(hass)
+    _answer_new_host(mock_charger)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], RECONFIGURE_INPUT
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "wrong_charger"
+    assert entry.data == MOCK_CONFIG_ENTRY_DATA
