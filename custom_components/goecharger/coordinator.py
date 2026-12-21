@@ -1,5 +1,6 @@
 """Data update coordinator for a single go-eCharger."""
 
+from collections import deque
 from datetime import timedelta
 import logging
 
@@ -7,6 +8,7 @@ import requests
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from goecharger import GoeCharger
 
@@ -16,6 +18,53 @@ _LOGGER = logging.getLogger(__name__)
 
 MIN_UPDATE_INTERVAL = timedelta(seconds=10)
 DEFAULT_UPDATE_INTERVAL = timedelta(seconds=20)
+
+
+MAX_RECORDED_WRITES = 10
+
+
+class RecordingGoeCharger:
+    """Library client that remembers the last settings written to the charger.
+
+    Every public setter of the library (setTmpMaxCurrent, setAllowCharging,
+    ...) is passed through unchanged; time, call and result are kept for
+    the diagnostics.
+    """
+
+    def __init__(self, host: str) -> None:
+        """Initialize the client."""
+        self._api = GoeCharger(host)
+        self.writes = deque(maxlen=MAX_RECORDED_WRITES)
+
+    def __getattr__(self, name):
+        """Return the library attribute, recording calls of setters."""
+        attr = getattr(self._api, name)
+        if not (name.startswith("set") and callable(attr)):
+            return attr
+
+        def recorded_setter(*args):
+            write = {
+                "time": dt_util.utcnow().isoformat(),
+                "call": f"{name}({', '.join(_format_arg(arg) for arg in args)})",
+            }
+            try:
+                result = attr(*args)
+            except Exception as err:
+                write["result"] = f"{type(err).__name__}: {err}"
+                self.writes.append(write)
+                raise
+            write["result"] = "ok"
+            self.writes.append(write)
+            return result
+
+        return recorded_setter
+
+
+def _format_arg(arg) -> str:
+    # Enums (e.g. CableLockMode.LOCKED) are shown with their value.
+    if hasattr(arg, "name") and hasattr(arg, "value"):
+        return f"{type(arg).__name__}.{arg.name} ({arg.value})"
+    return repr(arg)
 
 
 def update_interval_from_seconds(seconds) -> timedelta:
@@ -34,7 +83,7 @@ class GoeChargerCoordinator(DataUpdateCoordinator):
         self,
         hass: HomeAssistant,
         charger_name: str,
-        api: GoeCharger,
+        api: RecordingGoeCharger,
         update_interval: timedelta,
     ) -> None:
         """Initialize the coordinator."""

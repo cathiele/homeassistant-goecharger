@@ -29,5 +29,13 @@ If applicable, add screenshots to help explain your problem.
  - Charger Firmware Version: [e.g. 0.40]
  - Plugin Version: [e.g. 0.23]
 
+**Diagnostics**
+For chargers set up in the UI: Settings → Devices & services → go-eCharger → ⋮ → Download diagnostics, and attach the file.
+For problems with a setting (e.g. max current), please attach diagnostics from **before** and **after** calling the service.
+Personal data is removed automatically; please still look through the file.
+
+**Debug log**
+If there are errors: Settings → Devices & services → go-eCharger → Enable debug logging, reproduce the problem, Disable debug logging, attach the downloaded log.
+
 **Additional context**
 Add any other context about the problem here.

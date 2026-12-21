@@ -15,3 +15,8 @@ replaced by the script.
 Recordings of other hardware and firmware versions are welcome:
 
     python3 script/record_status.py <charger ip> --hardware v2 --label charging
+
+Without a computer in the charger's network, the same data can be taken from
+Home Assistant: Settings → Devices & services → go-eCharger → ⋮ → Download
+diagnostics. Save the `fixture` block as a new file here and fill in
+`_meta.hardware` and `_meta.label`.

@@ -42,6 +42,34 @@ goecharger:
       correction_factor: factor for correction for total and session charged 
 ```
 
+# Troubleshooting and reporting issues
+
+## Diagnostics
+
+Settings → Devices & services → go-eCharger → ⋮ (next to the charger) → **Download diagnostics**.
+
+The file contains:
+- `status`: the values as shown by the sensors
+- `last_writes`: the last 10 settings sent to the charger (services and the "Charging allowed" switch) with time and result
+- `fixture`: the raw response of the charger (`http://<charger>/status`)
+
+Serial number, Wi-Fi name and keys, RFID cards, cloud credentials and the charger's address are removed. Please still look through the file before sharing it.
+
+Diagnostics are available for chargers set up in the UI, not for chargers configured in `configuration.yaml`. For those, use `script/record_status.py` (see [tests/fixtures](tests/fixtures/README.md)).
+
+## Debug log
+
+Settings → Devices & services → go-eCharger → **Enable debug logging**, reproduce the problem, then **Disable debug logging** to download the log.
+
+## Opening an issue
+
+Please add to the [bug report](https://github.com/cathiele/homeassistant-goecharger/issues/new?template=bug_report.md):
+- the diagnostics file
+- for problems with a setting (e.g. max current): diagnostics downloaded **before** and **after** calling the service
+- the debug log, if there are errors
+
+Recordings of other hardware or firmware versions also help to extend the tests: save the `fixture` block as a file in `tests/fixtures/` and fill in the hardware version and a label.
+
 # Sample View
 ![screenshot of Home Assistant](doc/ha_entity_view.png)
 
