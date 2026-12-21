@@ -7,15 +7,48 @@ import voluptuous as vol
 from homeassistant import config_entries
 
 from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL
+from homeassistant.helpers.selector import (
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+)
 from goecharger import GoeCharger
 
-from .const import DOMAIN, CONF_NAME, CONF_CORRECTION_FACTOR
+from .const import (
+    DOMAIN,
+    CONF_NAME,
+    CONF_CORRECTION_FACTOR,
+    CONF_MAX_CURRENT_LIMIT,
+    DEFAULT_MAX_CURRENT_LIMIT,
+)
 _LOGGER = logging.getLogger(__name__)
 
 
 DEFAULT_UPDATE_INTERVAL = timedelta(seconds=20)
 MIN_UPDATE_INTERVAL = timedelta(seconds=10)
 DOCS_URL = "https://github.com/cathiele/homeassistant-goecharger"
+
+
+MAX_CURRENT_LIMIT_SELECTOR = SelectSelector(
+    SelectSelectorConfig(
+        options=["16", "32"],
+        mode=SelectSelectorMode.DROPDOWN,
+        translation_key=CONF_MAX_CURRENT_LIMIT,
+    )
+)
+
+SETTINGS_SCHEMA = {
+    vol.Optional(CONF_SCAN_INTERVAL, default=20): int,
+    vol.Required(CONF_CORRECTION_FACTOR, default="1.0"): str,
+    vol.Required(
+        CONF_MAX_CURRENT_LIMIT, default=str(DEFAULT_MAX_CURRENT_LIMIT)
+    ): MAX_CURRENT_LIMIT_SELECTOR,
+}
+
+
+def _with_int_limit(info):
+    """Store the max current limit as number (the selector returns text)."""
+    return {**info, CONF_MAX_CURRENT_LIMIT: int(info[CONF_MAX_CURRENT_LIMIT])}
 
 
 class CannotConnect(Exception):
@@ -57,7 +90,9 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                     if serial:
                         await self.async_set_unique_id(serial)
                         self._abort_if_unique_id_configured()
-                    return self.async_create_entry(title=info[CONF_NAME], data=info)
+                    return self.async_create_entry(
+                        title=info[CONF_NAME], data=_with_int_limit(info)
+                    )
 
         return self.async_show_form(
             step_id="user", data_schema=self.add_suggested_values_to_schema(
@@ -65,15 +100,47 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                     {
                         vol.Required(CONF_HOST): str,
                         vol.Required(CONF_NAME): str,
-                        vol.Optional(
-                            CONF_SCAN_INTERVAL, default=20
-                        ): int,
-                        vol.Required(
-                            CONF_CORRECTION_FACTOR, default="1.0"
-                        ): str,
+                        **SETTINGS_SCHEMA,
                     }
                 ),
                 info,
+            ),
+            errors=errors,
+            description_placeholders={"docs_url": DOCS_URL},
+        )
+
+    async def async_step_reconfigure(self, info=None):
+        """Change the address and settings of a charger.
+
+        The name cannot be changed: it is part of the entity IDs.
+        """
+        entry = self._get_reconfigure_entry()
+        errors = {}
+        if info is not None:
+            try:
+                serial = await self.hass.async_add_executor_job(
+                    _request_serial_number, info[CONF_HOST]
+                )
+            except CannotConnect:
+                errors["base"] = "cannot_connect"
+            else:
+                if entry.unique_id and serial and serial != entry.unique_id:
+                    return self.async_abort(reason="wrong_charger")
+                return self.async_update_reload_and_abort(
+                    entry, data_updates=_with_int_limit(info)
+                )
+
+        current = {
+            **entry.data,
+            CONF_MAX_CURRENT_LIMIT: str(
+                entry.data.get(CONF_MAX_CURRENT_LIMIT, DEFAULT_MAX_CURRENT_LIMIT)
+            ),
+        }
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema({vol.Required(CONF_HOST): str, **SETTINGS_SCHEMA}),
+                info or current,
             ),
             errors=errors,
             description_placeholders={"docs_url": DOCS_URL},

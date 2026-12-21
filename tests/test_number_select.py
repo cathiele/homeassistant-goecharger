@@ -11,12 +11,12 @@ from homeassistant.components.number import ATTR_MAX, ATTR_VALUE, SERVICE_SET_VA
 from homeassistant.components.select import ATTR_OPTION, ATTR_OPTIONS, SERVICE_SELECT_OPTION
 from homeassistant.const import ATTR_ENTITY_ID, EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.goecharger.const import DOMAIN
+from custom_components.goecharger.const import CONF_MAX_CURRENT_LIMIT, DOMAIN
 from custom_components.goecharger.coordinator import async_get_coordinators
 from custom_components.goecharger.number import _max_current_limit
 from custom_components.goecharger.select import CABLE_LOCK_MODES
@@ -56,6 +56,7 @@ async def test_states(hass: HomeAssistant, mock_charger) -> None:
     # Limited by the absolute max current of the charger.
     assert hass.states.get(MAX_CURRENT).attributes[ATTR_MAX] == 16
     assert hass.states.get(ABSOLUTE_MAX_CURRENT).state == "16"
+    # Entries without the setting allow 32 A, as before.
     assert hass.states.get(ABSOLUTE_MAX_CURRENT).attributes[ATTR_MAX] == 32
     assert hass.states.get(CHARGE_LIMIT).state == "18.0"
     state = hass.states.get(CABLE_LOCK_MODE)
@@ -97,8 +98,27 @@ async def test_entity_category(
     ],
 )
 def test_max_current_limit(status: dict, expected: int) -> None:
-    """Test the max current is limited by the charger, cable and adapter."""
+    """Test the max current is limited by the settings, cable and adapter."""
     assert _max_current_limit(status) == expected
+
+
+@pytest.mark.parametrize(("limit", "expected"), [(None, 32), (32, 32), (16, 16)])
+async def test_max_current_limit_setting(
+    hass: HomeAssistant, mock_charger, limit: int | None, expected: int
+) -> None:
+    """Test the highest current of the charger set in the config entry."""
+    status = {**load_status(FIXTURE_IDLE), "ama": 32, "cbl": 0}
+
+    def fake_get(url, *args, **kwargs):
+        response = MagicMock()
+        response.json.return_value = status
+        return response
+
+    mock_charger.side_effect = fake_get
+    await _setup(hass, **({} if limit is None else {CONF_MAX_CURRENT_LIMIT: limit}))
+
+    assert hass.states.get(ABSOLUTE_MAX_CURRENT).attributes[ATTR_MAX] == expected
+    assert hass.states.get(MAX_CURRENT).attributes[ATTR_MAX] == expected
 
 
 @pytest.mark.parametrize(
@@ -123,6 +143,25 @@ async def test_set_number(
     )
 
     assert payload in _payloads(mock_charger)
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "value"),
+    [(ABSOLUTE_MAX_CURRENT, 20), (MAX_CURRENT, 17)],
+)
+async def test_set_number_above_charger_limit(
+    hass: HomeAssistant, mock_charger, entity_id: str, value: int
+) -> None:
+    """Test a 16 A charger rejects currents it does not support."""
+    await _setup(hass, **{CONF_MAX_CURRENT_LIMIT: 16})
+
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            "number", SERVICE_SET_VALUE,
+            {ATTR_ENTITY_ID: entity_id, ATTR_VALUE: value}, blocking=True,
+        )
+
+    assert not any(p.startswith(("ama=", "amx=")) for p in _payloads(mock_charger))
 
 
 @pytest.mark.parametrize(

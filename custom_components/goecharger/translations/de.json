@@ -9,18 +9,38 @@
                     "host": "Hostname oder IP-Address im lokalen Netzwerk",
                     "name": "Im Homeassistant eindeutiger Name des Chargers",
                     "scan_interval": "Abfrageintervall in Sekunden",
-                    "correction_factor": "Korrekturfaktor für ungenaue Spannungsmessung"
+                    "correction_factor": "Korrekturfaktor für ungenaue Spannungsmessung",
+                    "max_current_limit": "Höchster Strom des Chargers"
                 },
                 "data_description": {
                     "host": "IP-Adresse oder Hostname des Chargers. Die lokale HTTP-API (API v1) muss in der go-e App aktiviert sein.",
                     "name": "Eindeutiger Name des Chargers. Er wird in den Entitäts-IDs verwendet, z. B. sensor.goecharger_wallbox_car_status für den Namen «wallbox».",
                     "scan_interval": "Wie oft der Status vom Charger gelesen wird (mindestens 10 Sekunden).",
-                    "correction_factor": "Faktor für die korrigierten Energie-Sensoren, z. B. 1.0 für keine Korrektur."
+                    "correction_factor": "Faktor für die korrigierten Energie-Sensoren, z. B. 1.0 für keine Korrektur.",
+                    "max_current_limit": "16 A für 11-kW-Modelle, 32 A für 22-kW-Modelle. Die Zahl-Entitäten bieten keine höheren Ströme an."
+                }
+            },
+            "reconfigure": {
+                "title": "go-eCharger neu konfigurieren",
+                "description": "Adresse und Einstellungen des Chargers ändern. Der Name kann nicht geändert werden. Hilfe: {docs_url}",
+                "data": {
+                    "host": "Hostname oder IP-Address im lokalen Netzwerk",
+                    "scan_interval": "Abfrageintervall in Sekunden",
+                    "correction_factor": "Korrekturfaktor für ungenaue Spannungsmessung",
+                    "max_current_limit": "Höchster Strom des Chargers"
+                },
+                "data_description": {
+                    "host": "IP-Adresse oder Hostname des Chargers. Die lokale HTTP-API (API v1) muss in der go-e App aktiviert sein.",
+                    "scan_interval": "Wie oft der Status vom Charger gelesen wird (mindestens 10 Sekunden).",
+                    "correction_factor": "Faktor für die korrigierten Energie-Sensoren, z. B. 1.0 für keine Korrektur.",
+                    "max_current_limit": "16 A für 11-kW-Modelle, 32 A für 22-kW-Modelle. Die Zahl-Entitäten bieten keine höheren Ströme an."
                 }
             }
         },
         "abort": {
-            "already_configured": "Dieser Charger ist bereits eingerichtet."
+            "already_configured": "Dieser Charger ist bereits eingerichtet.",
+            "wrong_charger": "Unter dieser Adresse ist ein anderer Charger erreichbar (andere Seriennummer).",
+            "reconfigure_successful": "Der Charger wurde neu konfiguriert."
         },
         "error": {
             "cannot_connect": "Keine Verbindung zum Charger. Bitte Adresse prüfen und ob die lokale HTTP-API (API v1) aktiviert ist.",
@@ -35,6 +55,14 @@
                     "automatic": "Entriegeln, wenn das Laden beendet ist",
                     "locked": "Immer verriegelt"
                 }
+            }
+        }
+    },
+    "selector": {
+        "max_current_limit": {
+            "options": {
+                "16": "16 A (11 kW)",
+                "32": "32 A (22 kW)"
             }
         }
     },

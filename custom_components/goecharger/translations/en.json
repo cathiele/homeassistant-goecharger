@@ -9,18 +9,38 @@
                     "host": "Hostname or IP-Address in the local network",
                     "name": "uniq name of the charger",
                     "scan_interval": "Pollinterval in seconds",
-                    "correction_factor": "correction Factor for incorrect Voltage measurement"
+                    "correction_factor": "correction Factor for incorrect Voltage measurement",
+                    "max_current_limit": "Highest current of the charger"
                 },
                 "data_description": {
                     "host": "IP address or hostname of the charger. The local HTTP API (API v1) must be enabled in the go-e app.",
                     "name": "Unique name of the charger. It is used in the entity IDs, e.g. sensor.goecharger_wallbox_car_status for the name wallbox.",
                     "scan_interval": "How often the status is read from the charger (minimum 10 seconds).",
-                    "correction_factor": "Factor applied to the corrected energy sensors, e.g. 1.0 for no correction."
+                    "correction_factor": "Factor applied to the corrected energy sensors, e.g. 1.0 for no correction.",
+                    "max_current_limit": "16 A for 11 kW models, 32 A for 22 kW models. The number entities do not offer higher currents."
+                }
+            },
+            "reconfigure": {
+                "title": "Reconfigure go-eCharger",
+                "description": "Change the address and settings of the charger. The name cannot be changed. Help: {docs_url}",
+                "data": {
+                    "host": "Hostname or IP-Address in the local network",
+                    "scan_interval": "Pollinterval in seconds",
+                    "correction_factor": "correction Factor for incorrect Voltage measurement",
+                    "max_current_limit": "Highest current of the charger"
+                },
+                "data_description": {
+                    "host": "IP address or hostname of the charger. The local HTTP API (API v1) must be enabled in the go-e app.",
+                    "scan_interval": "How often the status is read from the charger (minimum 10 seconds).",
+                    "correction_factor": "Factor applied to the corrected energy sensors, e.g. 1.0 for no correction.",
+                    "max_current_limit": "16 A for 11 kW models, 32 A for 22 kW models. The number entities do not offer higher currents."
                 }
             }
         },
         "abort": {
-            "already_configured": "This charger is already configured."
+            "already_configured": "This charger is already configured.",
+            "wrong_charger": "The charger at this address is a different charger (other serial number).",
+            "reconfigure_successful": "The charger has been reconfigured."
         },
         "error": {
             "cannot_connect": "Unable to connect to the charger. Check the address and that the local HTTP API (API v1) is enabled.",
@@ -35,6 +55,14 @@
                     "automatic": "Unlock when charging is finished",
                     "locked": "Always locked"
                 }
+            }
+        }
+    },
+    "selector": {
+        "max_current_limit": {
+            "options": {
+                "16": "16 A (11 kW)",
+                "32": "32 A (22 kW)"
             }
         }
     },

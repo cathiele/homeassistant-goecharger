@@ -50,11 +50,19 @@ Each charger has these entities to change its settings (`<name>` is the name of 
 | Entity | Setting | Range |
 |---|---|---|
 | `number.goecharger_<name>_max_current` | Max current (temporary, not written to the charger's flash memory) | 6 A up to the lowest of: absolute max current, current coding of the connected cable, 16 A with the 16 A adapter |
-| `number.goecharger_<name>_absolute_max_current` | Absolute max current | 6–32 A |
+| `number.goecharger_<name>_absolute_max_current` | Absolute max current | 6 A up to the highest current of the charger |
 | `number.goecharger_<name>_charge_limit` | Charge limit, `0` = no limit | 0–100 kWh |
 | `select.goecharger_<name>_cable_lock_mode` | Cable lock mode | locked while a car is connected / unlock when charging is finished / always locked |
 
 The services (`goecharger.set_max_current`, `goecharger.set_absolute_max_current`, `goecharger.set_charge_limit`, `goecharger.set_cable_lock_mode`) keep working, e.g. for automations.
+
+## Highest current of the charger (11 kW / 22 kW)
+
+The charger does not report whether it is an 11 kW (16 A) or a 22 kW (32 A) model. The default is 32 A. For an 11 kW charger, choose **16 A (11 kW)**, so the entities do not offer currents above 16 A:
+- when adding the charger, or
+- later: Settings → Devices & services → go-eCharger → ⋮ (next to the charger) → **Reconfigure**. There you can also change the address, poll interval and correction factor.
+
+Chargers configured in `configuration.yaml` always allow up to 32 A.
 
 # Troubleshooting and reporting issues
 

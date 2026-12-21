@@ -14,13 +14,19 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import slugify
 
-from .const import CONF_CHARGERS, CONF_NAME, DOMAIN
+from .const import (
+    CONF_CHARGERS,
+    CONF_MAX_CURRENT_LIMIT,
+    CONF_NAME,
+    DEFAULT_MAX_CURRENT_LIMIT,
+    DOMAIN,
+)
 from .coordinator import GoeChargerConfigEntry, GoeChargerCoordinator
 from .entity import GoeChargerEntity
 
 
 def _max_current_limit(data: dict) -> int:
-    """Return the highest max current the charger, cable and adapter allow."""
+    """Return the highest max current the settings, cable and adapter allow."""
     limits = [data.get("charger_absolute_max_current") or 32]
     if data.get("cable_max_current"):
         # Current coding of the connected cable, 0 = no cable
@@ -39,6 +45,8 @@ class GoeChargerNumberDescription(NumberEntityDescription):
     convert: Callable[[float], int | float]
     # Upper limit that depends on the charger's status.
     max_value_fn: Callable[[dict], float] | None = None
+    # Limited to the highest current the charger supports (16 A or 32 A).
+    current: bool = False
 
 
 NUMBERS = (
@@ -51,6 +59,7 @@ NUMBERS = (
         setter="setTmpMaxCurrent",
         convert=int,
         max_value_fn=_max_current_limit,
+        current=True,
         native_min_value=6,
         native_max_value=32,
         native_step=1,
@@ -64,6 +73,7 @@ NUMBERS = (
         value_key="charger_absolute_max_current",
         setter="setAbsoluteMaxCurrent",
         convert=int,
+        current=True,
         native_min_value=6,
         native_max_value=32,
         native_step=1,
@@ -89,9 +99,13 @@ NUMBERS = (
 )
 
 
-def _create_numbers(coordinator: GoeChargerCoordinator, chargerName: str):
+def _create_numbers(
+    coordinator: GoeChargerCoordinator,
+    chargerName: str,
+    max_current_limit: int = DEFAULT_MAX_CURRENT_LIMIT,
+):
     return [
-        GoeChargerNumber(coordinator, chargerName, description)
+        GoeChargerNumber(coordinator, chargerName, description, max_current_limit)
         for description in NUMBERS
     ]
 
@@ -103,7 +117,11 @@ async def async_setup_entry(
 ) -> None:
     """Set up the numbers of a charger set up in the UI."""
     async_add_entities(
-        _create_numbers(config_entry.runtime_data, config_entry.data[CONF_NAME])
+        _create_numbers(
+            config_entry.runtime_data,
+            config_entry.data[CONF_NAME],
+            config_entry.data.get(CONF_MAX_CURRENT_LIMIT, DEFAULT_MAX_CURRENT_LIMIT),
+        )
     )
 
 
@@ -130,10 +148,12 @@ class GoeChargerNumber(GoeChargerEntity, NumberEntity):
         coordinator: GoeChargerCoordinator,
         chargerName: str,
         description: GoeChargerNumberDescription,
+        max_current_limit: int,
     ) -> None:
         """Initialize the number."""
         super().__init__(coordinator, chargerName)
         self.entity_description = description
+        self._max_current_limit = max_current_limit
         self.entity_id = f"number.goecharger_{slugify(chargerName)}_{description.key}"
         self._attr_unique_id = f"{chargerName}_{description.key}"
 
@@ -146,6 +166,8 @@ class GoeChargerNumber(GoeChargerEntity, NumberEntity):
     def native_max_value(self) -> float:
         """Return the upper limit, which can depend on the charger."""
         limits = [self.entity_description.native_max_value]
+        if self.entity_description.current:
+            limits.append(self._max_current_limit)
         max_value_fn = self.entity_description.max_value_fn
         if max_value_fn and self.coordinator.data:
             limits.append(max_value_fn(self.coordinator.data))
