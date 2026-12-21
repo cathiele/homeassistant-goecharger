@@ -236,6 +236,15 @@ class GoeChargerSensor(CoordinatorEntity, SensorEntity):
         return f"{self._chargername}_{self._attribute}"
 
     @property
+    def available(self):
+        """Return True if data for this charger has been fetched."""
+        return (
+            super().available
+            and self.coordinator.data is not None
+            and self._chargername in self.coordinator.data
+        )
+
+    @property
     def state(self):
         """Return the state of the sensor."""
         if (self._attribute == 'energy_total_corrected'):
