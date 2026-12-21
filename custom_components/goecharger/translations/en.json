@@ -4,7 +4,7 @@
         "step": {
             "user": {
                 "title": "go-eCharger Setup",
-			          "description": "If you need help with the configuration have a look here: https://github.com/cathiele/homeassistant-goecharger",
+			          "description": "If you need help with the configuration have a look here: {docs_url}",
                 "data": {
                     "host": "Hostname or IP-Address in the local network",
                     "name": "uniq name of the charger",
