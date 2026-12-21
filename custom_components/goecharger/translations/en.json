@@ -84,5 +84,28 @@
                 }
             }
         }
+    },
+    "exceptions": {
+        "invalid_value": {
+            "message": "No valid value for \"{attribute}\": {value}"
+        },
+        "entity_not_found": {
+            "message": "Entity \"{entity_id}\" given for \"{attribute}\" does not exist"
+        },
+        "invalid_entity_state": {
+            "message": "State \"{state}\" of \"{entity_id}\" is not a valid value for \"{attribute}\""
+        },
+        "charger_not_found": {
+            "message": "Charger with name \"{charger_name}\" not found!"
+        },
+        "update_failed": {
+            "message": "Unable to update charger \"{charger_name}\": {error}"
+        },
+        "communication_error": {
+            "message": "Error communicating with charger {charger_name}: {error}"
+        },
+        "no_status": {
+            "message": "Unable to fetch state for charger {charger_name}"
+        }
     }
 }

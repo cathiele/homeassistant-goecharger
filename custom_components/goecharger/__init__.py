@@ -174,17 +174,29 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
         except (ValueError, OverflowError):
             pass
         if not valid_entity_id(value):
-            raise ServiceValidationError(f"No valid value for '{attribute}': {value}")
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="invalid_value",
+                translation_placeholders={"attribute": attribute, "value": value},
+            )
         state = hass.states.get(value)
         if state is None:
             raise ServiceValidationError(
-                f"Entity '{value}' given for '{attribute}' does not exist"
+                translation_domain=DOMAIN,
+                translation_key="entity_not_found",
+                translation_placeholders={"entity_id": value, "attribute": attribute},
             )
         try:
             return convert(state.state)
         except (ValueError, OverflowError) as err:
             raise ServiceValidationError(
-                f"State '{state.state}' of '{value}' is not a valid value for '{attribute}'"
+                translation_domain=DOMAIN,
+                translation_key="invalid_entity_state",
+                translation_placeholders={
+                    "state": state.state,
+                    "entity_id": value,
+                    "attribute": attribute,
+                },
             ) from err
 
     async def async_set_on_chargers(chargerNameInput, method, value):
@@ -196,7 +208,9 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
         if chargerNameInput:
             if chargerNameInput not in chargers:
                 raise ServiceValidationError(
-                    f"Charger with name '{chargerNameInput}' not found!"
+                    translation_domain=DOMAIN,
+                    translation_key="charger_not_found",
+                    translation_placeholders={"charger_name": chargerNameInput},
                 )
             targets = {chargerNameInput: chargers[chargerNameInput]}
         else:
@@ -208,7 +222,12 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
                 await hass.async_add_executor_job(getattr(charger, method), value)
             except (requests.exceptions.RequestException, ValueError) as err:
                 raise HomeAssistantError(
-                    f"Unable to update charger '{chargerName}': {err}"
+                    translation_domain=DOMAIN,
+                    translation_key="update_failed",
+                    translation_placeholders={
+                        "charger_name": chargerName,
+                        "error": str(err),
+                    },
                 ) from err
 
         await async_refresh_chargers(chargerNameInput)

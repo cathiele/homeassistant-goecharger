@@ -106,13 +106,22 @@ class GoeChargerCoordinator(DataUpdateCoordinator):
             status = await self.hass.async_add_executor_job(self.api.requestStatus)
         except (requests.exceptions.RequestException, ValueError) as err:
             raise UpdateFailed(
-                f"Error communicating with charger {self.charger_name}: {err}"
+                translation_domain=DOMAIN,
+                translation_key="communication_error",
+                translation_placeholders={
+                    "charger_name": self.charger_name,
+                    "error": str(err),
+                },
             ) from err
 
         # The library returns an empty status ("unknown") when the charger
         # cannot be reached.
         if status.get("car_status", "unknown") == "unknown":
-            raise UpdateFailed(f"Unable to fetch state for charger {self.charger_name}")
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="no_status",
+                translation_placeholders={"charger_name": self.charger_name},
+            )
         return status
 
 
