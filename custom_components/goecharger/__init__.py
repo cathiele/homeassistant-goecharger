@@ -3,16 +3,21 @@
 import voluptuous as vol
 import ipaddress
 import logging
-from datetime import timedelta
 import homeassistant.helpers.config_validation as cv
 from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL
 from homeassistant.core import valid_entity_id
 from homeassistant import core
 from homeassistant.helpers.discovery import async_load_platform
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import DOMAIN, CONF_SERIAL, CONF_CHARGERS, CONF_CORRECTION_FACTOR, CONF_NAME, CHARGER_API
 from goecharger import GoeCharger
+
+from .coordinator import (
+    DEFAULT_UPDATE_INTERVAL,
+    MIN_UPDATE_INTERVAL,
+    GoeChargerCoordinator,
+    update_interval_from_seconds,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -24,9 +29,6 @@ SET_MAX_CURRENT_ATTR = "max_current"
 CHARGER_NAME_ATTR = "charger_name"
 
 PLATFORMS = ["sensor", "switch"]
-
-MIN_UPDATE_INTERVAL = timedelta(seconds=10)
-DEFAULT_UPDATE_INTERVAL = timedelta(seconds=20)
 
 CONFIG_SCHEMA = vol.Schema(
     {
@@ -64,9 +66,18 @@ async def async_setup_entry(hass, config):
 
     name = config.data[CONF_NAME]
     charger = GoeCharger(config.data[CONF_HOST])
-    hass.data[DOMAIN]["api"][name] = charger
+    coordinator = GoeChargerCoordinator(
+        hass,
+        name,
+        charger,
+        update_interval_from_seconds(config.data.get(CONF_SCAN_INTERVAL)),
+    )
+    # Raises ConfigEntryNotReady if the charger cannot be reached; Home
+    # Assistant then retries the setup in the background.
+    await coordinator.async_config_entry_first_refresh()
 
-    await hass.data[DOMAIN]["coordinator"].async_refresh()
+    hass.data[DOMAIN]["api"][name] = charger
+    hass.data[DOMAIN]["coordinators"][name] = coordinator
 
     await hass.config_entries.async_forward_entry_setups(config, PLATFORMS)
     return True
@@ -79,30 +90,8 @@ async def async_unload_entry(hass, entry):
 
     name = entry.data[CONF_NAME]
     hass.data[DOMAIN]["api"].pop(name, None)
-    coordinator_data = hass.data[DOMAIN]["coordinator"].data
-    if coordinator_data:
-        coordinator_data.pop(name, None)
+    hass.data[DOMAIN]["coordinators"].pop(name, None)
     return True
-
-
-class ChargerStateFetcher:
-    def __init__(self, hass):
-        self._hass = hass
-
-    async def fetch_states(self):
-        _LOGGER.debug('Updating status...')
-        goeChargers = self._hass.data[DOMAIN]["api"]
-        data = self.coordinator.data if self.coordinator.data else {}
-        # Iterate over a snapshot: chargers can be added or removed while
-        # this coroutine awaits the executor job.
-        for chargerName, charger in list(goeChargers.items()):
-            _LOGGER.debug(f"update for '{chargerName}'..")
-            fetchedStatus = await self._hass.async_add_executor_job(charger.requestStatus)
-            if fetchedStatus.get("car_status", "unknown") != "unknown":
-                data[chargerName] = fetchedStatus
-            else:
-                _LOGGER.error(f"Unable to fetch state for Charger {chargerName}")
-        return data
 
 
 async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
@@ -113,6 +102,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
 
     hass.data[DOMAIN] = {}
     chargerApi = {}
+    coordinators = {}
     chargers = []
     if DOMAIN in config:
         scan_interval = config[DOMAIN].get(CONF_SCAN_INTERVAL, DEFAULT_UPDATE_INTERVAL)
@@ -142,23 +132,23 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
 
             goeCharger = GoeCharger(host)
             chargerApi[chargerName] = goeCharger
+            coordinators[chargerName] = GoeChargerCoordinator(
+                hass, chargerName, goeCharger, scan_interval
+            )
 
     hass.data[DOMAIN]["api"] = chargerApi
+    hass.data[DOMAIN]["coordinators"] = coordinators
 
-    chargeStateFecher = ChargerStateFetcher(hass)
+    for coordinator in coordinators.values():
+        await coordinator.async_refresh()
 
-    coordinator = DataUpdateCoordinator(
-        hass,
-        _LOGGER,
-        name=DOMAIN,
-        update_method=chargeStateFecher.fetch_states,
-        update_interval=scan_interval,
-    )
-    chargeStateFecher.coordinator = coordinator
-
-    hass.data[DOMAIN]["coordinator"] = coordinator
-
-    await coordinator.async_refresh()
+    async def async_refresh_chargers(chargerName=None):
+        """Refresh the status of one charger or of all chargers."""
+        names = [chargerName] if chargerName else list(hass.data[DOMAIN]["coordinators"])
+        for name in names:
+            coordinator = hass.data[DOMAIN]["coordinators"].get(name)
+            if coordinator is not None:
+                await coordinator.async_request_refresh()
 
     async def async_handle_set_max_current(call):
         """Handle the service call to set the absolute max current."""
@@ -201,7 +191,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
                 except KeyError:
                     _LOGGER.error(f"Charger with name '{charger}' not found!")
 
-        await hass.data[DOMAIN]["coordinator"].async_refresh()
+        await async_refresh_chargers(chargerNameInput)
 
     async def async_handle_set_absolute_max_current(call):
         """Handle the service call to set the absolute max current."""
@@ -246,7 +236,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
                 except KeyError:
                     _LOGGER.error(f"Charger with name '{charger}' not found!")
 
-        await hass.data[DOMAIN]["coordinator"].async_refresh()
+        await async_refresh_chargers(chargerNameInput)
 
     async def async_handle_set_cable_lock_mode(call):
         """Handle the service call to set the absolute max current."""
@@ -290,7 +280,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
                 except KeyError:
                     _LOGGER.error(f"Charger with name '{charger}' not found!")
 
-        await hass.data[DOMAIN]["coordinator"].async_refresh()
+        await async_refresh_chargers(chargerNameInput)
 
     async def async_handle_set_charge_limit(call):
         """Handle the service call to set charge limit."""
@@ -327,7 +317,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
                 except KeyError:
                     _LOGGER.error(f"Charger with name '{charger}' not found!")
 
-        await hass.data[DOMAIN]["coordinator"].async_refresh()
+        await async_refresh_chargers(chargerNameInput)
 
     hass.services.async_register(DOMAIN, "set_max_current", async_handle_set_max_current)
     hass.services.async_register(

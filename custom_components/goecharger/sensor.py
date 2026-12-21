@@ -141,7 +141,7 @@ def _create_sensors_for_charger(chargerName, hass, correctionFactor):
         sensorDeviceClass = _sensorDeviceClass[sensor] if sensor in _sensorDeviceClass else ''
         entities.append(
             GoeChargerSensor(
-                hass.data[DOMAIN]["coordinator"],
+                hass.data[DOMAIN]["coordinators"][chargerName],
                 f"sensor.goecharger_{slugify(chargerName)}_{sensor}",
                 chargerName, sensorName, sensor, sensorUnit, sensorStateClass, sensorDeviceClass, correctionFactor
             )
@@ -241,17 +241,16 @@ class GoeChargerSensor(CoordinatorEntity, SensorEntity):
         return (
             super().available
             and self.coordinator.data is not None
-            and self._chargername in self.coordinator.data
         )
 
     @property
     def state(self):
         """Return the state of the sensor."""
         if (self._attribute == 'energy_total_corrected'):
-            return self.coordinator.data[self._chargername]['energy_total'] * self.correctionFactor
+            return self.coordinator.data['energy_total'] * self.correctionFactor
         if (self._attribute == 'current_session_charged_energy_corrected'):
-            return self.coordinator.data[self._chargername]['current_session_charged_energy'] * self.correctionFactor   
-        return self.coordinator.data[self._chargername][self._attribute]
+            return self.coordinator.data['current_session_charged_energy'] * self.correctionFactor   
+        return self.coordinator.data[self._attribute]
 
     @property
     def unit_of_measurement(self):
