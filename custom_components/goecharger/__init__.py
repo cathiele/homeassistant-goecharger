@@ -266,7 +266,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
             cableLockMode = cableLockModeInput
 
         cableLockModeEnum = GoeCharger.CableLockMode.UNLOCKCARFIRST
-        if cableLockModeInput == 1:
+        if cableLockMode == 1:
             cableLockModeEnum = GoeCharger.CableLockMode.AUTOMATIC
         if cableLockMode >= 2:
             cableLockModeEnum = GoeCharger.CableLockMode.LOCKED
