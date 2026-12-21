@@ -55,7 +55,7 @@ class GoeChargerNumberDescription(NumberEntityDescription):
 NUMBERS = (
     GoeChargerNumberDescription(
         key="max_current",
-        name="Max current",
+        translation_key="max_current",
         value_key="charger_max_current",
         # Same as the set_max_current service: temporary value (amx), which
         # the charger does not write to its flash memory.
@@ -72,7 +72,7 @@ NUMBERS = (
     ),
     GoeChargerNumberDescription(
         key="absolute_max_current",
-        name="Absolute max current",
+        translation_key="absolute_max_current",
         value_key="charger_absolute_max_current",
         setter="setAbsoluteMaxCurrent",
         convert=int,
@@ -87,7 +87,7 @@ NUMBERS = (
     ),
     GoeChargerNumberDescription(
         key="charge_limit",
-        name="Charge limit",
+        translation_key="charge_limit",
         value_key="charge_limit",
         setter="setChargeLimit",
         convert=float,

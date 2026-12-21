@@ -48,7 +48,6 @@ class GoeChargerSelectDescription(SelectEntityDescription):
 SELECTS = (
     GoeChargerSelectDescription(
         key="cable_lock_mode",
-        name="Cable lock mode",
         translation_key="cable_lock_mode",
         value_key="cable_lock_mode",
         setter="setCableLockMode",
@@ -59,7 +58,6 @@ SELECTS = (
     ),
     GoeChargerSelectDescription(
         key="stop_mode",
-        name="Stop mode",
         translation_key="stop_mode",
         value_key="stop_mode",
         setter="setAutoStop",
