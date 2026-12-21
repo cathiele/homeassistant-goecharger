@@ -190,7 +190,7 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
             try:
                 correctionFactor = charger[0][CONF_CORRECTION_FACTOR]
             except:
-                __LOGGER.warn(f"can't parse correctionFactor. Using 1.0")
+                _LOGGER.warning("can't parse correctionFactor. Using 1.0")
                 correctionFactor = 1.0
 
         entities.extend(_create_sensors_for_charger(chargerName, hass, correctionFactor))

@@ -189,7 +189,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
             try:
                 await hass.async_add_executor_job(hass.data[DOMAIN]["api"][chargerNameInput].setTmpMaxCurrent, maxCurrent)
             except KeyError:
-                _LOGGER.error(f"Charger with name '{chargerName}' not found!")
+                _LOGGER.error(f"Charger with name '{chargerNameInput}' not found!")
 
         else:
             for charger in hass.data[DOMAIN]["api"].keys():
@@ -197,7 +197,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
                     _LOGGER.debug(f"set max_current for charger '{charger}' to {maxCurrent}")
                     await hass.async_add_executor_job(hass.data[DOMAIN]["api"][charger].setTmpMaxCurrent, maxCurrent)
                 except KeyError:
-                    _LOGGER.error(f"Charger with name '{chargerName}' not found!")
+                    _LOGGER.error(f"Charger with name '{charger}' not found!")
 
         await hass.data[DOMAIN]["coordinator"].async_refresh()
 
@@ -232,7 +232,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
                     hass.data[DOMAIN]["api"][chargerNameInput].setAbsoluteMaxCurrent, absoluteMaxCurrent
                 )
             except KeyError:
-                _LOGGER.error(f"Charger with name '{chargerName}' not found!")
+                _LOGGER.error(f"Charger with name '{chargerNameInput}' not found!")
 
         else:
             for charger in hass.data[DOMAIN]["api"].keys():
@@ -242,7 +242,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
                         hass.data[DOMAIN]["api"][charger].setAbsoluteMaxCurrent, absoluteMaxCurrent
                     )
                 except KeyError:
-                    _LOGGER.error(f"Charger with name '{chargerName}' not found!")
+                    _LOGGER.error(f"Charger with name '{charger}' not found!")
 
         await hass.data[DOMAIN]["coordinator"].async_refresh()
 
@@ -278,7 +278,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
                     hass.data[DOMAIN]["api"][chargerNameInput].setCableLockMode, cableLockModeEnum
                 )
             except KeyError:
-                _LOGGER.error(f"Charger with name '{chargerName}' not found!")
+                _LOGGER.error(f"Charger with name '{chargerNameInput}' not found!")
 
         else:
             for charger in hass.data[DOMAIN]["api"].keys():
@@ -286,7 +286,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
                     _LOGGER.debug(f"set set_cable_lock_mode for charger '{charger}' to {cableLockModeEnum}")
                     await hass.async_add_executor_job(hass.data[DOMAIN]["api"][charger].setCableLockMode, cableLockModeEnum)
                 except KeyError:
-                    _LOGGER.error(f"Charger with name '{chargerName}' not found!")
+                    _LOGGER.error(f"Charger with name '{charger}' not found!")
 
         await hass.data[DOMAIN]["coordinator"].async_refresh()
 
@@ -315,7 +315,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
             try:
                 await hass.async_add_executor_job(hass.data[DOMAIN]["api"][chargerNameInput].setChargeLimit, chargeLimit)
             except KeyError:
-                _LOGGER.error(f"Charger with name '{chargerName}' not found!")
+                _LOGGER.error(f"Charger with name '{chargerNameInput}' not found!")
 
         else:
             for charger in hass.data[DOMAIN]["api"].keys():
@@ -323,7 +323,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
                     _LOGGER.debug(f"set set_charge_limit for charger '{charger}' to {chargeLimit}")
                     await hass.async_add_executor_job(hass.data[DOMAIN]["api"][charger].setChargeLimit, chargeLimit)
                 except KeyError:
-                    _LOGGER.error(f"Charger with name '{chargerName}' not found!")
+                    _LOGGER.error(f"Charger with name '{charger}' not found!")
 
         await hass.data[DOMAIN]["coordinator"].async_refresh()
 
