@@ -1,0 +1,30 @@
+"""Base entity for go-eCharger."""
+
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+from .const import DOMAIN
+from .coordinator import GoeChargerCoordinator
+
+
+class GoeChargerEntity(CoordinatorEntity):
+    """Entity of one charger, updated by its coordinator."""
+
+    def __init__(self, coordinator: GoeChargerCoordinator, chargerName: str) -> None:
+        """Initialize the entity."""
+        super().__init__(coordinator)
+        self._chargername = chargerName
+        data = coordinator.data or {}
+        self._attr_device_info = {
+            # Kept as before: the device is identified by the charger name.
+            "identifiers": {(DOMAIN, chargerName)},
+            "name": chargerName,
+            "manufacturer": "go-e",
+            "model": "HOME",
+            "sw_version": data.get("firmware"),
+            "configuration_url": f"http://{coordinator.api.host}",
+        }
+
+    @property
+    def available(self) -> bool:
+        """Return True if the charger's status is known."""
+        return super().available and self.coordinator.data is not None
