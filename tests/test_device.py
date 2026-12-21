@@ -18,8 +18,10 @@ async def test_device_info(hass: HomeAssistant, mock_charger) -> None:
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, CHARGER_NAME)})
+    entity = er.async_get(hass).async_get(f"sensor.goecharger_{CHARGER_NAME}_car_status")
+    device = dr.async_get(hass).async_get(entity.device_id)
     assert device is not None
+    assert device.identifiers == {(DOMAIN, CHARGER_NAME)}
     assert device.name == CHARGER_NAME
     assert device.manufacturer == "go-e"
     assert device.model == "HOME"
