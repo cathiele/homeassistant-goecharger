@@ -26,6 +26,8 @@ async def test_device_info(hass: HomeAssistant, mock_charger) -> None:
     assert device.manufacturer == "go-e"
     assert device.model == "HOME"
     assert device.sw_version == "60.6"
+    # Anonymized in the recorded fixture.
+    assert device.serial_number == "000000"
     assert device.configuration_url == f"http://{CHARGER_HOST}"
 
     # Sensors and the switch belong to the same device.
