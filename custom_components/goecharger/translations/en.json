@@ -55,6 +55,12 @@
                     "automatic": "Unlock when charging is finished",
                     "locked": "Always locked"
                 }
+            },
+            "stop_mode": {
+                "state": {
+                    "manual": "Manual",
+                    "kwh_based": "Stop when the charge limit is reached"
+                }
             }
         }
     },
