@@ -1,5 +1,7 @@
 """go-eCharger integration"""
 
+import asyncio
+
 import requests
 import voluptuous as vol
 import ipaddress
@@ -9,7 +11,11 @@ from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL
 from homeassistant.core import valid_entity_id
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant import core
+from homeassistant.config_entries import SOURCE_IMPORT
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.discovery import async_load_platform
+from homeassistant.util import slugify
 
 from .const import DOMAIN, CONF_SERIAL, CONF_CHARGERS, CONF_CORRECTION_FACTOR, CONF_NAME, CHARGER_API
 from goecharger import GoeCharger
@@ -107,6 +113,112 @@ async def async_unload_entry(hass, entry: GoeChargerConfigEntry):
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
+async def _async_set_up_yaml_chargers(hass, config, chargers, scan_interval):
+    """Import the chargers from configuration.yaml into config entries.
+
+    The entities keep their IDs: config entries use the same unique IDs. A
+    charger that cannot be imported (e.g. offline at startup) is set up
+    from configuration.yaml as before, and the import is tried again at
+    the next start. A charger with a config entry of the same name was
+    imported before and is not set up from configuration.yaml anymore.
+
+    Runs as a task after the setup of the integration: the import creates a
+    config entry, which can only be set up once the integration is set up.
+    """
+    imported = {
+        entry.data.get(CONF_NAME) for entry in hass.config_entries.async_entries(DOMAIN)
+    }
+
+    async def async_import(charger):
+        data = charger[0]
+        if data[CONF_NAME] in imported:
+            return None
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": SOURCE_IMPORT},
+            data={
+                CONF_NAME: data[CONF_NAME],
+                CONF_HOST: data[CONF_HOST],
+                CONF_SCAN_INTERVAL: int(scan_interval.total_seconds()),
+                CONF_CORRECTION_FACTOR: str(data.get(CONF_CORRECTION_FACTOR, "1.0")),
+            },
+        )
+        if result["type"] is FlowResultType.CREATE_ENTRY:
+            return None
+        return result.get("reason", "cannot_connect")
+
+    reasons = await asyncio.gather(*(async_import(charger) for charger in chargers))
+
+    not_imported = []
+    for charger, reason in zip(chargers, reasons):
+        name = charger[0][CONF_NAME]
+        issue_id = f"yaml_import_failed_{slugify(name)}"
+        if reason is None:
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
+            continue
+        _LOGGER.warning(
+            "Charger '%s' could not be imported from configuration.yaml (%s); "
+            "it is set up from configuration.yaml",
+            name,
+            reason,
+        )
+        not_imported.append(charger)
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=(
+                "yaml_import_already_configured"
+                if reason == "already_configured"
+                else "yaml_import_cannot_connect"
+            ),
+            translation_placeholders={
+                "charger_name": name,
+                "host": charger[0][CONF_HOST],
+            },
+        )
+
+    if not_imported:
+        ir.async_delete_issue(hass, DOMAIN, "deprecated_yaml")
+    else:
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            "deprecated_yaml",
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="deprecated_yaml",
+        )
+        return
+
+    # Set up the chargers that were not imported from configuration.yaml,
+    # as before.
+    coordinators = hass.data[DOMAIN]["coordinators"]
+    chargerApi = {}
+    for charger in not_imported:
+        chargerName = charger[0][CONF_NAME]
+        host = charger[0][CONF_HOST]
+        _LOGGER.debug(f"charger: '{chargerName}' host: '{host}' ")
+
+        goeCharger = RecordingGoeCharger(host)
+        chargerApi[chargerName] = goeCharger
+        coordinators[chargerName] = GoeChargerCoordinator(
+            hass, None, chargerName, goeCharger, scan_interval
+        )
+        await coordinators[chargerName].async_refresh()
+
+    for platform in PLATFORMS:
+        await async_load_platform(
+            hass,
+            platform,
+            DOMAIN,
+            {CONF_CHARGERS: not_imported, CHARGER_API: chargerApi},
+            config,
+        )
+
+
 async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
     """Set up go-eCharger platforms and services."""
 
@@ -114,8 +226,6 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
     scan_interval = DEFAULT_UPDATE_INTERVAL
 
     hass.data[DOMAIN] = {}
-    chargerApi = {}
-    coordinators = {}
     chargers = []
     if DOMAIN in config:
         scan_interval = config[DOMAIN].get(CONF_SCAN_INTERVAL, DEFAULT_UPDATE_INTERVAL)
@@ -138,23 +248,11 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
             chargers.append([{CONF_NAME: serial, CONF_HOST: host, CONF_CORRECTION_FACTOR: correctionFactor}])
         _LOGGER.debug(repr(chargers))
 
-        for charger in chargers:
-            chargerName = charger[0][CONF_NAME]
-            host = charger[0][CONF_HOST]
-            _LOGGER.debug(f"charger: '{chargerName}' host: '{host}' ")
 
-            goeCharger = RecordingGoeCharger(host)
-            chargerApi[chargerName] = goeCharger
-            coordinators[chargerName] = GoeChargerCoordinator(
-                hass, None, chargerName, goeCharger, scan_interval
-            )
-
-    # Chargers from configuration.yaml; chargers set up in the UI keep their
-    # coordinator in the config entry (runtime_data).
-    hass.data[DOMAIN]["coordinators"] = coordinators
-
-    for coordinator in coordinators.values():
-        await coordinator.async_refresh()
+    # Chargers from configuration.yaml that could not be imported; chargers
+    # set up in the UI keep their coordinator in the config entry
+    # (runtime_data).
+    hass.data[DOMAIN]["coordinators"] = {}
 
     async def async_refresh_chargers(chargerName=None):
         """Refresh the status of one charger or of all chargers."""
@@ -285,15 +383,10 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
     hass.services.async_register(DOMAIN, "set_cable_lock_mode", async_handle_set_cable_lock_mode)
     hass.services.async_register(DOMAIN, "set_charge_limit", async_handle_set_charge_limit)
 
-    hass.async_create_task(async_load_platform(
-        hass, "sensor", DOMAIN, {CONF_CHARGERS: chargers, CHARGER_API: chargerApi}, config)
-    )
-    hass.async_create_task(async_load_platform(
-        hass, "switch", DOMAIN, {CONF_CHARGERS: chargers, CHARGER_API: chargerApi}, config)
-    )
-    for platform in ("number", "select"):
+    if chargers:
         hass.async_create_task(
-            async_load_platform(hass, platform, DOMAIN, {CONF_CHARGERS: chargers}, config)
+            _async_set_up_yaml_chargers(hass, config, chargers, scan_interval),
+            eager_start=False,
         )
 
     return True

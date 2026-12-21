@@ -109,6 +109,25 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             description_placeholders={"docs_url": DOCS_URL},
         )
 
+    async def async_step_import(self, import_data):
+        """Import a charger from configuration.yaml.
+
+        The entities keep their IDs: they have the same unique IDs.
+        """
+        try:
+            serial = await self.hass.async_add_executor_job(
+                _request_serial_number, import_data[CONF_HOST]
+            )
+        except CannotConnect:
+            return self.async_abort(reason="cannot_connect")
+        if serial:
+            await self.async_set_unique_id(serial)
+            self._abort_if_unique_id_configured()
+        return self.async_create_entry(
+            title=import_data[CONF_NAME],
+            data={**import_data, CONF_MAX_CURRENT_LIMIT: DEFAULT_MAX_CURRENT_LIMIT},
+        )
+
     async def async_step_reconfigure(self, info=None):
         """Change the address and settings of a charger.
 
