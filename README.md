@@ -1,129 +1,272 @@
-# Home Assistant integration for the go-eCharger (WIP)
+# go-eCharger for Home Assistant
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Default-orange.svg)](https://github.com/custom-components/hacs)
 [![Validate with hassfest](https://github.com/cathiele/homeassistant-goecharger/actions/workflows/hassfest.yaml/badge.svg?branch=main)](https://github.com/cathiele/homeassistant-goecharger/actions/workflows/hassfest.yaml)
 
-Integration for Homeassistant to view and Control the go-eCharger for electric Vehicles via the local ip-interface via API Version 1. In newer chargers the V1 API has to be enabled via the App first.
+Monitor and control a [go-eCharger](https://go-e.com) wallbox from Home Assistant. The integration talks to the charger in your local network (HTTP API v1) – no cloud account needed.
+
+- [Features](#features)
+- [Supported chargers](#supported-chargers)
+- [Installation](#installation)
+- [Configuration](#configuration)
+- [Entities](#entities)
+- [Actions](#actions)
+- [Examples](#examples)
+- [Data updates](#data-updates)
+- [Known limitations](#known-limitations)
+- [Troubleshooting and reporting issues](#troubleshooting-and-reporting-issues)
+- [Removal](#removal)
 
 ## Features
-- attributes from charger available as sensors
-- switch to turn off/on charger
-- set charge limit in kWh (0.1 kWh steps)
-- set max current for charging in ampere (6-32A)
-- set absolute maximum current for charging (max can not be set higher than "absolute max")
-- change max current, absolute max current, charge limit and cable lock mode directly on the dashboard (number and select entities, see [Settings](#settings))
-- no cloud connection needed to control the charger - only local ip-access needed.
-- correction factor for older devices which often present 5-10% lower voltage and therefore energy values
 
-# Warning: WIP - Breaking changes possible
-This is the first version of the Integration so there are still breaking changes possible.
+- Charging state, power, current, voltage, energy and temperature as sensors, with long-term statistics and for the energy dashboard
+- Allow or stop charging with a switch
+- Change max current, absolute max current, charge limit, stop mode and cable lock mode on the dashboard or in automations
+- Several chargers, each as its own device
+- Correction factor for older chargers that measure the voltage and energy 5–10 % too low
+- Diagnostics download for bug reports
+- Texts in English and German
 
-# Installation
+## Supported chargers
 
-- clone this repository
-```
-git clone https://github.com/cathiele/homeassistant-goecharger.git
-```
-- copy the content of the `custom_components`-Folder to the `custom_components` folder of your home-assistant installation
+go-eCharger models with the **local HTTP API v1**, e.g. go-eCharger HOME+ / HOMEfix (hardware v2, v3, v4) and Gemini.
 
-```
-# mkdir -p <your-ha-config-dir>/custom_components
-# cp -r custom_components/goecharger <your-ha-config-dir>/custom_components
-```
+On newer firmware the API v1 is disabled by default: enable the **local HTTP API v1** in the go-e app (settings of the charger) before adding the charger.
 
-* setup your Charger in the `configuration.yaml` (for always connected chargers):
+Tested with real data of hardware v3 / firmware 60.6 (see [tests/fixtures](tests/fixtures/README.md)). Recordings of other models are welcome, see [Opening an issue](#opening-an-issue).
+
+Not supported: features that only exist in the API v2 (e.g. switching between 1 and 3 phases), the go-e cloud.
+
+## Installation
+
+Requires Home Assistant 2025.11 or newer.
+
+[![Open your Home Assistant instance and open this repository](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=cathiele&repository=homeassistant-goecharger&category=integration)
+
+The button opens the integration in the Marketplace (or in HACS). Or step by step:
+
+**Marketplace** (Home Assistant 2026.11 and newer)
+1. Settings → **Marketplace**, search for **go-eCharger**.
+2. Open it and select **Install**.
+3. Restart Home Assistant if asked (Settings → System → Repairs).
+
+**HACS** (Home Assistant before 2026.11)
+1. HACS → search for **go-eCharger**.
+2. Open it and select **Download**.
+3. Restart Home Assistant.
+
+**Manual**
+1. Copy the folder `custom_components/goecharger` of this repository to `custom_components/goecharger` in your Home Assistant configuration folder.
+2. Restart Home Assistant.
+
+## Configuration
+
+[![Open your Home Assistant instance and add the go-eCharger integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=goecharger)
+
+Settings → Devices & services → **Add integration** → **go-eCharger**. Add each charger this way.
+
+| Setting | Description |
+|---|---|
+| Host | IP address or hostname of the charger in your network. The charger is checked before it is added. |
+| Name | Unique name of the charger. It is used in the entity IDs, e.g. `sensor.goecharger_wallbox_car_status` for the name `wallbox`, and cannot be changed later. |
+| Poll interval | How often the status is read, in seconds (default 20, minimum 10). |
+| Correction factor | Factor for the "corrected" energy sensors, e.g. `1.05` if the charger measures 5 % too little. `1.0` = no correction. |
+| Highest current of the charger | **16 A (11 kW)** or **32 A (22 kW)**. The charger does not report its model, so the default is 32 A. Choose 16 A for an 11 kW charger: the entities then do not offer more than 16 A. |
+
+### Changing the settings
+
+Settings → Devices & services → go-eCharger → ⋮ next to the charger → **Reconfigure**: host, poll interval, correction factor and highest current. The name cannot be changed.
+
+### configuration.yaml (deprecated)
+
+Chargers in `configuration.yaml` are imported automatically at startup: they then appear under Settings → Devices & services with the same entity IDs. A repair issue tells you when you can remove the `goecharger:` section from `configuration.yaml`.
+
+If a charger cannot be imported (e.g. it is offline at startup), it keeps working from `configuration.yaml` and the import is tried again at the next start; a repair issue tells you why.
+
+<details>
+<summary>Format of the YAML configuration</summary>
 
 ```yaml
 goecharger:
+  scan_interval: 20 # optional, seconds
   chargers:
-    - name: charger1
-      host: <ip of your charger>
-    - name: charger2
-      host: <ip or hostname of charger 2>
-      correction_factor: factor for correction for total and session charged 
+    - name: wallbox
+      host: 192.168.1.10
+      correction_factor: "1.0" # optional
 ```
 
-# Settings
+</details>
 
-Each charger has these entities to change its settings (`<name>` is the name of the charger):
+## Entities
 
-| Entity | Setting | Range |
+Each charger is a device with these entities. `<name>` is the name of the charger; the entities are shown with the name of the charger, e.g. "wallbox Car status".
+
+### Controls
+
+| Entity | Description |
+|---|---|
+| `switch.goecharger_<name>_allow_charging` | Charging allowed. Off stops charging. |
+| `number.goecharger_<name>_max_current` | Max current for charging, 6 A up to the lowest of: absolute max current, current coding of the connected cable, 16 A with the 16 A adapter. Not written to the charger's flash memory, so it can be changed often (e.g. for solar charging). |
+| `number.goecharger_<name>_absolute_max_current` | Absolute max current (configuration), 6 A up to the highest current of the charger. The max current cannot be set higher. |
+| `number.goecharger_<name>_charge_limit` | Charge limit in kWh (0.1 kWh steps), `0` = no limit. Only stops charging with the stop mode "Stop when the charge limit is reached". |
+| `select.goecharger_<name>_stop_mode` | Stop mode: `manual` or `kwh_based` (stop when the charge limit is reached). |
+| `select.goecharger_<name>_cable_lock_mode` | Cable lock mode (configuration): `unlock_car_first` (locked while a car is connected), `automatic` (unlock when charging is finished), `locked` (always locked). |
+
+### Sensors
+
+| Entity ID `sensor.goecharger_<name>_…` | Description | Unit |
 |---|---|---|
-| `number.goecharger_<name>_max_current` | Max current (temporary, not written to the charger's flash memory) | 6 A up to the lowest of: absolute max current, current coding of the connected cable, 16 A with the 16 A adapter |
-| `number.goecharger_<name>_absolute_max_current` | Absolute max current | 6 A up to the highest current of the charger |
-| `number.goecharger_<name>_charge_limit` | Charge limit, `0` = no limit | 0–100 kWh |
-| `select.goecharger_<name>_cable_lock_mode` | Cable lock mode | locked while a car is connected / unlock when charging is finished / always locked |
+| `car_status` | Car status: `Charger ready, no vehicle`, `charging`, `Waiting for vehicle`, `charging finished, vehicle still connected` | |
+| `charger_err` | Error: `OK`, `RCCB`, `PHASE`, `NO_GROUND`, `INTERNAL` | |
+| `p_all` | Power | kW |
+| `p_l1`, `p_l2`, `p_l3`, `p_n` | Power per phase | kW |
+| `i_l1`, `i_l2`, `i_l3` | Current per phase | A |
+| `u_l1`, `u_l2`, `u_l3`, `u_n` | Voltage per phase | V |
+| `lf_l1`, `lf_l2`, `lf_l3`, `lf_n` | Power factor per phase | % |
+| `current_session_charged_energy` | Energy of the current charging session | kWh |
+| `energy_total` | Total energy charged (for the energy dashboard) | kWh |
+| `current_session_charged_energy_corrected`, `energy_total_corrected` | The same, multiplied by the correction factor | kWh |
+| `charger_temp` | Temperature | °C |
+| `charger_max_current` | Max current setting | A |
+| `charger_absolute_max_current` | Absolute max current setting | A |
+| `cable_max_current` | Current coding of the connected cable (0 = no cable) | A |
+| `charge_limit` | Charge limit setting | kWh |
+| `stop_mode` | Stop mode setting: `manual`, `kWh based` | |
+| `cable_lock_mode` | Cable lock mode setting: `0`, `1`, `2` (see the select) | |
+| `charger_access` | Access control: `free`, `rfid/app`, `cost based / automatic` | |
+| `unlocked_by_card` | Number of the RFID card used | |
 
-The services (`goecharger.set_max_current`, `goecharger.set_absolute_max_current`, `goecharger.set_charge_limit`, `goecharger.set_cable_lock_mode`) keep working, e.g. for automations.
+Diagnostic sensors (shown under "Diagnostic" on the device page): phases before and after the contactor (`pre_contactor_l1` … `post_contactor_l3`), temperatures of the single sensors (`charger_temp0` … `charger_temp3`), `adapter`, `wifi`, `wifi_enabled`, `wifi_ssid`, `firmware`, `serial_number`, `timezone_offset`, `timezone_dst_offset`.
 
-## Highest current of the charger (11 kW / 22 kW)
+While a charger is not reachable, its entities are `unavailable`.
 
-The charger does not report whether it is an 11 kW (16 A) or a 22 kW (32 A) model. The default is 32 A. For an 11 kW charger, choose **16 A (11 kW)**, so the entities do not offer currents above 16 A:
-- when adding the charger, or
-- later: Settings → Devices & services → go-eCharger → ⋮ (next to the charger) → **Reconfigure**. There you can also change the address, poll interval and correction factor.
+## Actions
 
-Chargers configured in `configuration.yaml` always allow up to 32 A.
+The entities above are the easiest way to change settings. The actions do the same and can change all chargers at once.
 
-# Troubleshooting and reporting issues
+| Action | Fields |
+|---|---|
+| `goecharger.set_max_current` | `max_current` (6–32 A), `charger_name` (optional) |
+| `goecharger.set_absolute_max_current` | `charger_absolute_max_current` (6–32 A), `charger_name` (optional) |
+| `goecharger.set_charge_limit` | `charge_limit` (kWh, `0` = no limit), `charger_name` (optional) |
+| `goecharger.set_cable_lock_mode` | `cable_lock_mode` (`0` unlock car first, `1` automatic, `2` locked), `charger_name` (optional) |
 
-## Diagnostics
+- Without `charger_name`, the setting is sent to all chargers.
+- Values can be numbers or the entity ID of an entity whose state is the value, e.g. `input_number.charge_limit`.
+- Invalid values and unknown chargers are reported as an error of the action.
+
+```yaml
+action: goecharger.set_max_current
+data:
+  charger_name: wallbox
+  max_current: 10
+```
+
+## Examples
+
+The examples use a charger named `wallbox`.
+
+### Charge with solar surplus
+
+Adjusts the max current every minute to the power that is available: what is fed into the grid (`sensor.grid_export_power` in W, replace it with your sensor) plus what the car is charging with. 690 W per ampere is for 3-phase charging at 230 V; use 230 for 1-phase.
+
+```yaml
+automation:
+  - alias: "Wallbox: charge with solar surplus"
+    triggers:
+      - trigger: time_pattern
+        minutes: "/1"
+    conditions:
+      - condition: state
+        entity_id: sensor.goecharger_wallbox_car_status
+        state: "charging"
+    actions:
+      - action: number.set_value
+        target:
+          entity_id: number.goecharger_wallbox_max_current
+        data:
+          value: >
+            {% set surplus = states('sensor.grid_export_power') | float(0)
+               + states('sensor.goecharger_wallbox_p_all') | float(0) * 1000 %}
+            {{ [6, [16, (surplus / 690) | int] | min] | max }}
+```
+
+### Notify when charging is finished
+
+Replace `notify.notify` with your notification action, e.g. `notify.mobile_app_<phone>`.
+
+```yaml
+automation:
+  - alias: "Wallbox: charging finished"
+    triggers:
+      - trigger: state
+        entity_id: sensor.goecharger_wallbox_car_status
+        to: "charging finished, vehicle still connected"
+    actions:
+      - action: notify.notify
+        data:
+          message: >
+            The car is charged
+            ({{ states('sensor.goecharger_wallbox_current_session_charged_energy') }} kWh).
+```
+
+### Dashboard card
+
+```yaml
+type: entities
+title: Wallbox
+entities:
+  - sensor.goecharger_wallbox_car_status
+  - switch.goecharger_wallbox_allow_charging
+  - number.goecharger_wallbox_max_current
+  - select.goecharger_wallbox_stop_mode
+  - number.goecharger_wallbox_charge_limit
+  - sensor.goecharger_wallbox_p_all
+  - sensor.goecharger_wallbox_current_session_charged_energy
+  - sensor.goecharger_wallbox_energy_total
+```
+
+## Data updates
+
+The status of each charger is read every 20 seconds (see Poll interval under [Configuration](#configuration)), and right after a setting was changed. If a charger is not reachable, its entities are `unavailable` until it answers again; this is logged once, not at every update.
+
+## Known limitations
+
+- Only the local HTTP API v1 is used (see [Supported chargers](#supported-chargers)).
+- The charger does not report whether it is an 11 kW or a 22 kW model: set the highest current yourself (see [Configuration](#configuration)).
+- Hardware v2 with firmware 042: the max current set by the integration may not be shown by the charger ([#84](https://github.com/cathiele/homeassistant-goecharger/issues/84)).
+- The charge limit set by the integration may not be shown in the go-e app ([#78](https://github.com/cathiele/homeassistant-goecharger/issues/78)).
+
+## Troubleshooting and reporting issues
+
+### Diagnostics
 
 Settings → Devices & services → go-eCharger → ⋮ (next to the charger) → **Download diagnostics**.
 
 The file contains:
 - `status`: the values as shown by the sensors
-- `last_writes`: the last 10 settings sent to the charger (services and the "Charging allowed" switch) with time and result
+- `last_writes`: the last 10 settings sent to the charger (actions and entities) with time and result
 - `fixture`: the raw response of the charger (`http://<charger>/status`)
 
 Serial number, Wi-Fi name and keys, RFID cards, cloud credentials and the charger's address are removed. Please still look through the file before sharing it.
 
-Diagnostics are available for chargers set up in the UI, not for chargers configured in `configuration.yaml`. For those, use `script/record_status.py` (see [tests/fixtures](tests/fixtures/README.md)).
+For a charger that is still set up from `configuration.yaml`, use `script/record_status.py` (see [tests/fixtures](tests/fixtures/README.md)).
 
-## Debug log
+### Debug log
 
 Settings → Devices & services → go-eCharger → **Enable debug logging**, reproduce the problem, then **Disable debug logging** to download the log.
 
-## Opening an issue
+### Opening an issue
 
 Please add to the [bug report](https://github.com/cathiele/homeassistant-goecharger/issues/new?template=bug_report.md):
 - the diagnostics file
-- for problems with a setting (e.g. max current): diagnostics downloaded **before** and **after** calling the service
+- for problems with a setting (e.g. max current): diagnostics downloaded **before** and **after** changing it
 - the debug log, if there are errors
 
 Recordings of other hardware or firmware versions also help to extend the tests: save the `fixture` block as a file in `tests/fixtures/` and fill in the hardware version and a label.
 
-# Sample View
-![screenshot of Home Assistant](doc/ha_entity_view.png)
+## Removal
 
-# Example Config
-
-## Lovelace-UI Card Example
-
-**Important: Replace `111111` with your chargers name.**
-
-```yaml
-cards:
-entities:
-  - entity: switch.goecharger_111111_allow_charging
-  - entity: number.goecharger_111111_charge_limit
-  - entity: number.goecharger_111111_max_current
-  - entity: sensor.goecharger_111111_car_status
-  - entity: sensor.goecharger_111111_charger_temp
-  - entity: sensor.goecharger_111111_current_session_charged_energy
-  - entity: sensor.goecharger_111111_current_session_charged_energy_corrected
-  - entity: sensor.goecharger_111111_p_all
-  - entity: sensor.goecharger_111111_p_l1
-  - entity: sensor.goecharger_111111_p_l2
-  - entity: sensor.goecharger_111111_p_l3
-  - entity: sensor.goecharger_111111_u_l1
-  - entity: sensor.goecharger_111111_u_l2
-  - entity: sensor.goecharger_111111_u_l3
-  - entity: sensor.goecharger_111111_i_l1
-  - entity: sensor.goecharger_111111_i_l2
-  - entity: sensor.goecharger_111111_i_l3
-  - entity: sensor.goecharger_111111_energy_total
-  - entity: sensor.goecharger_111111_energy_total_corrected
-show_header_toggle: false
-title: EV Charger (go-eCharger)
-type: entities
-```
+1. Settings → Devices & services → go-eCharger → ⋮ next to the charger → **Delete**. Repeat for each charger.
+2. Remove the `goecharger:` section from `configuration.yaml`, if there is one.
+3. Uninstall the integration in the Marketplace or HACS (or delete `custom_components/goecharger`) and restart Home Assistant.
