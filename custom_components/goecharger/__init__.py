@@ -7,12 +7,7 @@ import logging
 import homeassistant.helpers.config_validation as cv
 from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL
 from homeassistant.core import valid_entity_id
-from homeassistant.exceptions import HomeAssistantError
-
-try:
-    from homeassistant.exceptions import ServiceValidationError
-except ImportError:  # Home Assistant < 2023.11
-    ServiceValidationError = HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant import core
 from homeassistant.helpers.discovery import async_load_platform
 

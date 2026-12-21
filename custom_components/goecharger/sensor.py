@@ -6,11 +6,7 @@ from homeassistant.const import (
 )
 
 from homeassistant import core, config_entries
-
-try:
-    from homeassistant.const import EntityCategory
-except ImportError:  # older Home Assistant versions
-    from homeassistant.helpers.entity import EntityCategory
+from homeassistant.const import EntityCategory
 from homeassistant.util import slugify
 from homeassistant.components.sensor import (
     SensorStateClass,
