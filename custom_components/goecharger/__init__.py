@@ -1,11 +1,18 @@
 """go-eCharger integration"""
 
+import requests
 import voluptuous as vol
 import ipaddress
 import logging
 import homeassistant.helpers.config_validation as cv
 from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL
 from homeassistant.core import valid_entity_id
+from homeassistant.exceptions import HomeAssistantError
+
+try:
+    from homeassistant.exceptions import ServiceValidationError
+except ImportError:  # Home Assistant < 2023.11
+    ServiceValidationError = HomeAssistantError
 from homeassistant import core
 from homeassistant.helpers.discovery import async_load_platform
 
@@ -29,6 +36,11 @@ SET_MAX_CURRENT_ATTR = "max_current"
 CHARGER_NAME_ATTR = "charger_name"
 
 PLATFORMS = ["sensor", "switch"]
+
+
+def _to_int(value):
+    """Convert "16" and "16.0" (state of a number entity) to 16."""
+    return int(float(value))
 
 CONFIG_SCHEMA = vol.Schema(
     {
@@ -159,174 +171,96 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
             if coordinator is not None:
                 await coordinator.async_request_refresh()
 
-    async def async_handle_set_max_current(call):
-        """Handle the service call to set the absolute max current."""
-        chargerNameInput = call.data.get(CHARGER_NAME_ATTR, '')
+    def resolve_value(value, attribute, convert):
+        """Return a service value given as number, numeric string or entity ID."""
+        if not isinstance(value, str):
+            return value
+        try:
+            return convert(value)
+        except (ValueError, OverflowError):
+            pass
+        if not valid_entity_id(value):
+            raise ServiceValidationError(f"No valid value for '{attribute}': {value}")
+        state = hass.states.get(value)
+        if state is None:
+            raise ServiceValidationError(
+                f"Entity '{value}' given for '{attribute}' does not exist"
+            )
+        try:
+            return convert(state.state)
+        except (ValueError, OverflowError) as err:
+            raise ServiceValidationError(
+                f"State '{state.state}' of '{value}' is not a valid value for '{attribute}'"
+            ) from err
 
-        maxCurrentInput = call.data.get(
-            SET_MAX_CURRENT_ATTR, 32  # TODO: dynamic based on chargers absolute_max-setting
-        )
-        maxCurrent = 0
-        if isinstance(maxCurrentInput, str):
-            if maxCurrentInput.isnumeric():
-                maxCurrent = int(maxCurrentInput)
-            elif valid_entity_id(maxCurrentInput):
-                maxCurrent = int(hass.states.get(maxCurrentInput).state)
-            else:
-                _LOGGER.error(
-                    "No valid value for '%s': %s", SET_MAX_CURRENT_ATTR, maxCurrent
+    async def async_set_on_chargers(chargerNameInput, method, value):
+        """Call a setter on one charger or, without a name, on all chargers."""
+        chargers = hass.data[DOMAIN]["api"]
+        if chargerNameInput:
+            if chargerNameInput not in chargers:
+                raise ServiceValidationError(
+                    f"Charger with name '{chargerNameInput}' not found!"
                 )
-                return
+            targets = {chargerNameInput: chargers[chargerNameInput]}
         else:
-            maxCurrent = maxCurrentInput
+            targets = dict(chargers)
 
-        if maxCurrent < 6:
-            maxCurrent = 6
-        if maxCurrent > 32:
-            maxCurrent = 32
-
-        if len(chargerNameInput) > 0:
-            _LOGGER.debug(f"set max_current for charger '{chargerNameInput}' to {maxCurrent}")
+        for chargerName, charger in targets.items():
+            _LOGGER.debug(f"{method} for charger '{chargerName}' to {value}")
             try:
-                await hass.async_add_executor_job(hass.data[DOMAIN]["api"][chargerNameInput].setTmpMaxCurrent, maxCurrent)
-            except KeyError:
-                _LOGGER.error(f"Charger with name '{chargerNameInput}' not found!")
-
-        else:
-            for charger in hass.data[DOMAIN]["api"].keys():
-                try:
-                    _LOGGER.debug(f"set max_current for charger '{charger}' to {maxCurrent}")
-                    await hass.async_add_executor_job(hass.data[DOMAIN]["api"][charger].setTmpMaxCurrent, maxCurrent)
-                except KeyError:
-                    _LOGGER.error(f"Charger with name '{charger}' not found!")
+                await hass.async_add_executor_job(getattr(charger, method), value)
+            except (requests.exceptions.RequestException, ValueError) as err:
+                raise HomeAssistantError(
+                    f"Unable to update charger '{chargerName}': {err}"
+                ) from err
 
         await async_refresh_chargers(chargerNameInput)
+
+    async def async_handle_set_max_current(call):
+        """Handle the service call to set the max current."""
+        maxCurrent = resolve_value(
+            call.data.get(SET_MAX_CURRENT_ATTR, 32),  # TODO: dynamic based on chargers absolute_max-setting
+            SET_MAX_CURRENT_ATTR,
+            _to_int,
+        )
+        maxCurrent = min(max(maxCurrent, 6), 32)
+        await async_set_on_chargers(
+            call.data.get(CHARGER_NAME_ATTR, ''), "setTmpMaxCurrent", maxCurrent
+        )
 
     async def async_handle_set_absolute_max_current(call):
         """Handle the service call to set the absolute max current."""
-        chargerNameInput = call.data.get(CHARGER_NAME_ATTR, '')
-        absoluteMaxCurrentInput = call.data.get(SET_ABSOLUTE_MAX_CURRENT_ATTR, 16)
-        if isinstance(absoluteMaxCurrentInput, str):
-            if absoluteMaxCurrentInput.isnumeric():
-                absoluteMaxCurrent = int(absoluteMaxCurrentInput)
-            elif valid_entity_id(absoluteMaxCurrentInput):
-                absoluteMaxCurrent = int(hass.states.get(absoluteMaxCurrentInput).state)
-            else:
-                _LOGGER.error(
-                    "No valid value for '%s': %s",
-                    SET_ABSOLUTE_MAX_CURRENT_ATTR,
-                    absoluteMaxCurrentInput,
-                )
-                return
-        else:
-            absoluteMaxCurrent = absoluteMaxCurrentInput
-
-        if absoluteMaxCurrent < 6:
-            absoluteMaxCurrent = 6
-        if absoluteMaxCurrent > 32:
-            absoluteMaxCurrent = 32
-
-        if len(chargerNameInput) > 0:
-            _LOGGER.debug(f"set absolute_max_current for charger '{chargerNameInput}' to {absoluteMaxCurrent}")
-            try:
-                await hass.async_add_executor_job(
-                    hass.data[DOMAIN]["api"][chargerNameInput].setAbsoluteMaxCurrent, absoluteMaxCurrent
-                )
-            except KeyError:
-                _LOGGER.error(f"Charger with name '{chargerNameInput}' not found!")
-
-        else:
-            for charger in hass.data[DOMAIN]["api"].keys():
-                try:
-                    _LOGGER.debug(f"set absolute_max_current for charger '{charger}' to {absoluteMaxCurrent}")
-                    await hass.async_add_executor_job(
-                        hass.data[DOMAIN]["api"][charger].setAbsoluteMaxCurrent, absoluteMaxCurrent
-                    )
-                except KeyError:
-                    _LOGGER.error(f"Charger with name '{charger}' not found!")
-
-        await async_refresh_chargers(chargerNameInput)
+        absoluteMaxCurrent = resolve_value(
+            call.data.get(SET_ABSOLUTE_MAX_CURRENT_ATTR, 16),
+            SET_ABSOLUTE_MAX_CURRENT_ATTR,
+            _to_int,
+        )
+        absoluteMaxCurrent = min(max(absoluteMaxCurrent, 6), 32)
+        await async_set_on_chargers(
+            call.data.get(CHARGER_NAME_ATTR, ''), "setAbsoluteMaxCurrent", absoluteMaxCurrent
+        )
 
     async def async_handle_set_cable_lock_mode(call):
-        """Handle the service call to set the absolute max current."""
-        chargerNameInput = call.data.get(CHARGER_NAME_ATTR, '')
-        cableLockModeInput = call.data.get(SET_CABLE_LOCK_MODE_ATTR, 0)
-        if isinstance(cableLockModeInput, str):
-            if cableLockModeInput.isnumeric():
-                cableLockMode = int(cableLockModeInput)
-            elif valid_entity_id(cableLockModeInput):
-                cableLockMode = int(hass.states.get(cableLockModeInput).state)
-            else:
-                _LOGGER.error(
-                    "No valid value for '%s': %s",
-                    SET_CABLE_LOCK_MODE_ATTR,
-                    cableLockModeInput,
-                )
-                return
-        else:
-            cableLockMode = cableLockModeInput
-
+        """Handle the service call to set the cable lock mode."""
+        cableLockMode = resolve_value(
+            call.data.get(SET_CABLE_LOCK_MODE_ATTR, 0), SET_CABLE_LOCK_MODE_ATTR, _to_int
+        )
         cableLockModeEnum = GoeCharger.CableLockMode.UNLOCKCARFIRST
         if cableLockMode == 1:
             cableLockModeEnum = GoeCharger.CableLockMode.AUTOMATIC
         if cableLockMode >= 2:
             cableLockModeEnum = GoeCharger.CableLockMode.LOCKED
-
-        if len(chargerNameInput) > 0:
-            _LOGGER.debug(f"set set_cable_lock_mode for charger '{chargerNameInput}' to {cableLockModeEnum}")
-            try:
-                await hass.async_add_executor_job(
-                    hass.data[DOMAIN]["api"][chargerNameInput].setCableLockMode, cableLockModeEnum
-                )
-            except KeyError:
-                _LOGGER.error(f"Charger with name '{chargerNameInput}' not found!")
-
-        else:
-            for charger in hass.data[DOMAIN]["api"].keys():
-                try:
-                    _LOGGER.debug(f"set set_cable_lock_mode for charger '{charger}' to {cableLockModeEnum}")
-                    await hass.async_add_executor_job(hass.data[DOMAIN]["api"][charger].setCableLockMode, cableLockModeEnum)
-                except KeyError:
-                    _LOGGER.error(f"Charger with name '{charger}' not found!")
-
-        await async_refresh_chargers(chargerNameInput)
+        await async_set_on_chargers(
+            call.data.get(CHARGER_NAME_ATTR, ''), "setCableLockMode", cableLockModeEnum
+        )
 
     async def async_handle_set_charge_limit(call):
         """Handle the service call to set charge limit."""
-        chargerNameInput = call.data.get(CHARGER_NAME_ATTR, '')
-        chargeLimitInput = call.data.get(CHARGE_LIMIT, 0.0)
-        if isinstance(chargeLimitInput, str):
-            if chargeLimitInput.isnumeric():
-                chargeLimit = float(chargeLimitInput)
-            elif valid_entity_id(chargeLimitInput):
-                chargeLimit = float(hass.states.get(chargeLimitInput).state)
-            else:
-                _LOGGER.error(
-                    "No valid value for '%s': %s", CHARGE_LIMIT, chargeLimitInput
-                )
-                return
-        else:
-            chargeLimit = chargeLimitInput
-
-        if chargeLimit < 0:
-            chargeLimit = 0
-
-        if len(chargerNameInput) > 0:
-            _LOGGER.debug(f"set set_charge_limit for charger '{chargerNameInput}' to {chargeLimit}")
-            try:
-                await hass.async_add_executor_job(hass.data[DOMAIN]["api"][chargerNameInput].setChargeLimit, chargeLimit)
-            except KeyError:
-                _LOGGER.error(f"Charger with name '{chargerNameInput}' not found!")
-
-        else:
-            for charger in hass.data[DOMAIN]["api"].keys():
-                try:
-                    _LOGGER.debug(f"set set_charge_limit for charger '{charger}' to {chargeLimit}")
-                    await hass.async_add_executor_job(hass.data[DOMAIN]["api"][charger].setChargeLimit, chargeLimit)
-                except KeyError:
-                    _LOGGER.error(f"Charger with name '{charger}' not found!")
-
-        await async_refresh_chargers(chargerNameInput)
+        chargeLimit = resolve_value(call.data.get(CHARGE_LIMIT, 0.0), CHARGE_LIMIT, float)
+        chargeLimit = max(chargeLimit, 0)
+        await async_set_on_chargers(
+            call.data.get(CHARGER_NAME_ATTR, ''), "setChargeLimit", chargeLimit
+        )
 
     hass.services.async_register(DOMAIN, "set_max_current", async_handle_set_max_current)
     hass.services.async_register(
