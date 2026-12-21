@@ -1,0 +1,2 @@
+pytest-homeassistant-custom-component==0.13.316
+goecharger==0.0.16
