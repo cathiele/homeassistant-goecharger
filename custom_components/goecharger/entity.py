@@ -21,6 +21,7 @@ class GoeChargerEntity(CoordinatorEntity):
             "manufacturer": "go-e",
             "model": "HOME",
             "sw_version": data.get("firmware"),
+            "serial_number": data.get("serial_number"),
             "configuration_url": f"http://{coordinator.api.host}",
         }
 
