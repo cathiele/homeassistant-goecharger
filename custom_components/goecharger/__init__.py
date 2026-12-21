@@ -78,6 +78,7 @@ async def async_setup_entry(hass, config: GoeChargerConfigEntry):
     charger = RecordingGoeCharger(config.data[CONF_HOST])
     coordinator = GoeChargerCoordinator(
         hass,
+        config,
         name,
         charger,
         update_interval_from_seconds(config.data.get(CONF_SCAN_INTERVAL)),
@@ -145,7 +146,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
             goeCharger = RecordingGoeCharger(host)
             chargerApi[chargerName] = goeCharger
             coordinators[chargerName] = GoeChargerCoordinator(
-                hass, chargerName, goeCharger, scan_interval
+                hass, None, chargerName, goeCharger, scan_interval
             )
 
     # Chargers from configuration.yaml; chargers set up in the UI keep their

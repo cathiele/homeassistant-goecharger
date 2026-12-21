@@ -83,6 +83,7 @@ class GoeChargerCoordinator(DataUpdateCoordinator):
     def __init__(
         self,
         hass: HomeAssistant,
+        config_entry: ConfigEntry | None,
         charger_name: str,
         api: RecordingGoeCharger,
         update_interval: timedelta,
@@ -91,6 +92,8 @@ class GoeChargerCoordinator(DataUpdateCoordinator):
         super().__init__(
             hass,
             _LOGGER,
+            # None for chargers from configuration.yaml.
+            config_entry=config_entry,
             name=f"{DOMAIN} {charger_name}",
             update_interval=update_interval,
         )

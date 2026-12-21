@@ -33,6 +33,7 @@ async def test_scan_interval_from_config_entry(
     await hass.async_block_till_done()
 
     coordinator = entry.runtime_data
+    assert coordinator.config_entry is entry
     assert async_get_coordinators(hass) == {CHARGER_NAME: coordinator}
     assert coordinator.update_interval == timedelta(seconds=expected)
 
@@ -72,3 +73,5 @@ async def test_chargers_are_updated_independently(hass: HomeAssistant) -> None:
         hass.states.get("sensor.goecharger_charger2_car_status").state
         == STATE_UNAVAILABLE
     )
+    # Chargers from configuration.yaml have no config entry.
+    assert async_get_coordinators(hass)["charger1"].config_entry is None
