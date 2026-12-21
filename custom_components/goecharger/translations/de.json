@@ -40,7 +40,8 @@
         "abort": {
             "already_configured": "Dieser Charger ist bereits eingerichtet.",
             "wrong_charger": "Unter dieser Adresse ist ein anderer Charger erreichbar (andere Seriennummer).",
-            "reconfigure_successful": "Der Charger wurde neu konfiguriert."
+            "reconfigure_successful": "Der Charger wurde neu konfiguriert.",
+            "cannot_connect": "Keine Verbindung zum Charger."
         },
         "error": {
             "cannot_connect": "Keine Verbindung zum Charger. Bitte Adresse prüfen und ob die lokale HTTP-API (API v1) aktiviert ist.",
@@ -318,6 +319,20 @@
         },
         "no_status": {
             "message": "Der Status des Chargers {charger_name} konnte nicht abgerufen werden"
+        }
+    },
+    "issues": {
+        "deprecated_yaml": {
+            "title": "Die go-eCharger-Konfiguration in YAML wird entfernt",
+            "description": "Deine Charger aus der `configuration.yaml` wurden importiert und sind jetzt im UI eingerichtet, mit denselben Entitäts-IDs.\n\nEntferne den Abschnitt `goecharger:` aus der `configuration.yaml` und starte Home Assistant neu, um dieses Problem zu beheben. Einstellungen wie die Adresse lassen sich jetzt im UI ändern: Einstellungen → Geräte & Dienste → go-eCharger → ⋮ → Neu konfigurieren."
+        },
+        "yaml_import_cannot_connect": {
+            "title": "go-eCharger {charger_name} konnte nicht aus YAML importiert werden",
+            "description": "Der Charger {charger_name} aus der `configuration.yaml` war unter {host} nicht erreichbar und konnte deshalb nicht ins UI übernommen werden. Er funktioniert weiterhin über die `configuration.yaml`.\n\nDer Import wird beim nächsten Start von Home Assistant erneut versucht. Prüfe, ob der Charger online und die lokale HTTP-API (API v1) in der go-e App aktiviert ist."
+        },
+        "yaml_import_already_configured": {
+            "title": "go-eCharger {charger_name} ist doppelt eingerichtet",
+            "description": "Der Charger {charger_name} ({host}) aus der `configuration.yaml` ist im UI bereits unter einem anderen Namen eingerichtet und wurde deshalb nicht importiert. Er funktioniert weiterhin über die `configuration.yaml`.\n\nEntferne ihn aus der `configuration.yaml` und starte Home Assistant neu, oder entferne den Charger im UI (Einstellungen → Geräte & Dienste → go-eCharger), damit er beim nächsten Start aus der `configuration.yaml` importiert wird."
         }
     }
 }

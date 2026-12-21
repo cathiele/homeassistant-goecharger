@@ -40,7 +40,8 @@
         "abort": {
             "already_configured": "This charger is already configured.",
             "wrong_charger": "The charger at this address is a different charger (other serial number).",
-            "reconfigure_successful": "The charger has been reconfigured."
+            "reconfigure_successful": "The charger has been reconfigured.",
+            "cannot_connect": "Unable to connect to the charger."
         },
         "error": {
             "cannot_connect": "Unable to connect to the charger. Check the address and that the local HTTP API (API v1) is enabled.",
@@ -318,6 +319,20 @@
         },
         "no_status": {
             "message": "Unable to fetch state for charger {charger_name}"
+        }
+    },
+    "issues": {
+        "deprecated_yaml": {
+            "title": "The go-eCharger configuration in YAML is being removed",
+            "description": "Your chargers from `configuration.yaml` have been imported and are now set up in the UI, with the same entity IDs.\n\nRemove the `goecharger:` section from `configuration.yaml` and restart Home Assistant to fix this issue. Settings like the address can now be changed in the UI: Settings → Devices & services → go-eCharger → ⋮ → Reconfigure."
+        },
+        "yaml_import_cannot_connect": {
+            "title": "go-eCharger {charger_name} could not be imported from YAML",
+            "description": "The charger {charger_name} from `configuration.yaml` could not be reached at {host}, so it could not be moved to the UI. It still works from `configuration.yaml`.\n\nThe import is tried again at the next start of Home Assistant. Check that the charger is online and that the local HTTP API (API v1) is enabled in the go-e app."
+        },
+        "yaml_import_already_configured": {
+            "title": "go-eCharger {charger_name} is set up twice",
+            "description": "The charger {charger_name} ({host}) from `configuration.yaml` is already set up in the UI under another name, so it was not imported. It still works from `configuration.yaml`.\n\nRemove it from `configuration.yaml` and restart Home Assistant, or remove the charger in the UI (Settings → Devices & services → go-eCharger) to import it from `configuration.yaml` at the next start."
         }
     }
 }
