@@ -12,6 +12,7 @@ _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_UPDATE_INTERVAL = timedelta(seconds=20)
 MIN_UPDATE_INTERVAL = timedelta(seconds=10)
+DOCS_URL = "https://github.com/cathiele/homeassistant-goecharger"
 
 
 class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
@@ -41,4 +42,5 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                     ): str,
                 }
             ),
+            description_placeholders={"docs_url": DOCS_URL},
         )
