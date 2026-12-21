@@ -73,5 +73,8 @@ async def test_chargers_are_updated_independently(hass: HomeAssistant) -> None:
         hass.states.get("sensor.goecharger_charger2_car_status").state
         == STATE_UNAVAILABLE
     )
-    # Chargers from configuration.yaml have no config entry.
-    assert async_get_coordinators(hass)["charger1"].config_entry is None
+    # charger1 was imported into a config entry; charger2 was not reachable
+    # and is set up from configuration.yaml, without config entry.
+    coordinators = async_get_coordinators(hass)
+    assert coordinators["charger1"].config_entry is not None
+    assert coordinators["charger2"].config_entry is None
