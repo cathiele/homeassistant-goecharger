@@ -35,7 +35,6 @@ async def async_setup_entry(
             coordinator.api,
             f"switch.goecharger_{slugify(chargerName)}_{attribute}",
             chargerName,
-            "Charging allowed",
             attribute,
         )
     )
@@ -65,20 +64,19 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
                 chargerApi[chargerName],
                 f"switch.goecharger_{slugify(chargerName)}_{attribute}",
                 chargerName,
-                "Charging allowed",
-                attribute,
+                    attribute,
             )
         )
     async_add_entities(entities)
 
 
 class GoeChargerSwitch(GoeChargerEntity, SwitchEntity):
-    def __init__(self, coordinator, hass, goeCharger, entity_id, chargerName, name, attribute):
+    def __init__(self, coordinator, hass, goeCharger, entity_id, chargerName, attribute):
         """Initialize the go-eCharger switch."""
         super().__init__(coordinator, chargerName)
         self.entity_id = entity_id
-        self._name = name
         self._attribute = attribute
+        self._attr_translation_key = attribute
         self.hass = hass
         self._goeCharger = goeCharger
         self._state = None
@@ -93,11 +91,6 @@ class GoeChargerSwitch(GoeChargerEntity, SwitchEntity):
         """Turn the entity off."""
         await self.hass.async_add_executor_job(self._goeCharger.setAllowCharging, False)
         await self.coordinator.async_request_refresh()
-
-    @property
-    def name(self):
-        """Return the name of the switch."""
-        return self._chargername
 
     @property
     def unique_id(self):

@@ -1,0 +1,99 @@
+{
+    "entity": {
+        "number": {
+            "charge_limit": {
+                "default": "mdi:battery-charging-high"
+            }
+        },
+        "select": {
+            "cable_lock_mode": {
+                "default": "mdi:lock",
+                "state": {
+                    "unlock_car_first": "mdi:lock-clock",
+                    "automatic": "mdi:lock-check",
+                    "locked": "mdi:lock"
+                }
+            },
+            "stop_mode": {
+                "default": "mdi:timer-stop-outline",
+                "state": {
+                    "manual": "mdi:hand-back-right-outline",
+                    "kwh_based": "mdi:battery-charging-high"
+                }
+            }
+        },
+        "sensor": {
+            "car_status": {
+                "default": "mdi:car-electric"
+            },
+            "charger_err": {
+                "default": "mdi:alert-circle-outline"
+            },
+            "charger_access": {
+                "default": "mdi:account-lock"
+            },
+            "stop_mode": {
+                "default": "mdi:timer-stop-outline"
+            },
+            "cable_lock_mode": {
+                "default": "mdi:lock"
+            },
+            "adapter": {
+                "default": "mdi:power-plug"
+            },
+            "unlocked_by_card": {
+                "default": "mdi:card-account-details"
+            },
+            "charge_limit": {
+                "default": "mdi:battery-charging-high"
+            },
+            "wifi": {
+                "default": "mdi:wifi"
+            },
+            "wifi_ssid": {
+                "default": "mdi:wifi"
+            },
+            "wifi_enabled": {
+                "default": "mdi:wifi-cog"
+            },
+            "firmware": {
+                "default": "mdi:chip"
+            },
+            "serial_number": {
+                "default": "mdi:identifier"
+            },
+            "timezone_offset": {
+                "default": "mdi:clock-outline"
+            },
+            "timezone_dst_offset": {
+                "default": "mdi:clock-outline"
+            },
+            "pre_contactor_l1": {
+                "default": "mdi:sine-wave"
+            },
+            "pre_contactor_l2": {
+                "default": "mdi:sine-wave"
+            },
+            "pre_contactor_l3": {
+                "default": "mdi:sine-wave"
+            },
+            "post_contactor_l1": {
+                "default": "mdi:sine-wave"
+            },
+            "post_contactor_l2": {
+                "default": "mdi:sine-wave"
+            },
+            "post_contactor_l3": {
+                "default": "mdi:sine-wave"
+            }
+        },
+        "switch": {
+            "allow_charging": {
+                "default": "mdi:ev-station",
+                "state": {
+                    "off": "mdi:ev-plug-type2"
+                }
+            }
+        }
+    }
+}

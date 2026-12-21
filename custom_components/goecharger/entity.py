@@ -10,7 +10,14 @@ from .coordinator import GoeChargerCoordinator
 
 
 class GoeChargerEntity(CoordinatorEntity):
-    """Entity of one charger, updated by its coordinator."""
+    """Entity of one charger, updated by its coordinator.
+
+    The name of the entity is translated (translation_key) and shown after
+    the name of the charger (device). The entity IDs are set by the
+    platforms and stay as they were.
+    """
+
+    _attr_has_entity_name = True
 
     def __init__(self, coordinator: GoeChargerCoordinator, chargerName: str) -> None:
         """Initialize the entity."""

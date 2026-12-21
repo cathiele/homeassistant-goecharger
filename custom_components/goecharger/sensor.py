@@ -36,38 +36,38 @@ PERCENT = PERCENTAGE
 _LOGGER = logging.getLogger(__name__)
 
 _sensorUnits = {
-    'charger_temp': {'unit': UnitOfTemperature.CELSIUS, 'name': 'Charger Temp'},
-    'charger_temp0': {'unit': UnitOfTemperature.CELSIUS, 'name': 'Charger Temp 0'},
-    'charger_temp1': {'unit': UnitOfTemperature.CELSIUS, 'name': 'Charger Temp 1'},
-    'charger_temp2': {'unit': UnitOfTemperature.CELSIUS, 'name': 'Charger Temp 2'},
-    'charger_temp3': {'unit': UnitOfTemperature.CELSIUS, 'name': 'Charger Temp 3'},
-    'p_l1': {'unit': KILO_WATT, 'name': 'Power L1'},
-    'p_l2': {'unit': KILO_WATT, 'name': 'Power L2'},
-    'p_l3': {'unit': KILO_WATT, 'name': 'Power L3'},
-    'p_n': {'unit': KILO_WATT, 'name': 'Power N'},
-    'p_all': {'unit': KILO_WATT, 'name': 'Power All'},
-    'current_session_charged_energy': {'unit': UnitOfEnergy.KILO_WATT_HOUR, 'name': 'Current Session charged'},
-    'current_session_charged_energy_corrected': {'unit': UnitOfEnergy.KILO_WATT_HOUR, 'name': 'Current Session charged corrected'},
-    'energy_total': {'unit': UnitOfEnergy.KILO_WATT_HOUR, 'name': 'Total Charged'},
-    'energy_total_corrected': {'unit': UnitOfEnergy.KILO_WATT_HOUR, 'name': 'Total Charged corrected'},
-    'charge_limit': {'unit': UnitOfEnergy.KILO_WATT_HOUR, 'name': 'Charge limit'},
-    'u_l1': {'unit': VOLT, 'name': 'Voltage L1'},
-    'u_l2': {'unit': VOLT, 'name': 'Voltage L2'},
-    'u_l3': {'unit': VOLT, 'name': 'Voltage L3'},
-    'u_n': {'unit': VOLT, 'name': 'Voltage N'},
-    'i_l1': {'unit': AMPERE, 'name': 'Current L1'},
-    'i_l2': {'unit': AMPERE, 'name': 'Current L2'},
-    'i_l3': {'unit': AMPERE, 'name': 'Current L3'},
-    'charger_max_current': {'unit': AMPERE, 'name': 'Charger max current setting'},
-    'charger_absolute_max_current': {'unit': AMPERE, 'name': 'Charger absolute max current setting'},
-    'cable_lock_mode': {'unit': None, 'name': 'Cable lock mode'},
-    'cable_max_current': {'unit': AMPERE, 'name': 'Cable max current'},
-    'unlocked_by_card': {'unit': CARD_ID, 'name': 'Card used'},
-    'lf_l1': {'unit': PERCENT, 'name': 'Power factor L1'},
-    'lf_l2': {'unit': PERCENT, 'name': 'Power factor L2'},
-    'lf_l3': {'unit': PERCENT, 'name': 'Power factor L3'},
-    'lf_n': {'unit': PERCENT, 'name': 'Loadfactor N'},
-    'car_status': {'unit': None, 'name': 'Status'}
+    'charger_temp': {'unit': UnitOfTemperature.CELSIUS},
+    'charger_temp0': {'unit': UnitOfTemperature.CELSIUS},
+    'charger_temp1': {'unit': UnitOfTemperature.CELSIUS},
+    'charger_temp2': {'unit': UnitOfTemperature.CELSIUS},
+    'charger_temp3': {'unit': UnitOfTemperature.CELSIUS},
+    'p_l1': {'unit': KILO_WATT},
+    'p_l2': {'unit': KILO_WATT},
+    'p_l3': {'unit': KILO_WATT},
+    'p_n': {'unit': KILO_WATT},
+    'p_all': {'unit': KILO_WATT},
+    'current_session_charged_energy': {'unit': UnitOfEnergy.KILO_WATT_HOUR},
+    'current_session_charged_energy_corrected': {'unit': UnitOfEnergy.KILO_WATT_HOUR},
+    'energy_total': {'unit': UnitOfEnergy.KILO_WATT_HOUR},
+    'energy_total_corrected': {'unit': UnitOfEnergy.KILO_WATT_HOUR},
+    'charge_limit': {'unit': UnitOfEnergy.KILO_WATT_HOUR},
+    'u_l1': {'unit': VOLT},
+    'u_l2': {'unit': VOLT},
+    'u_l3': {'unit': VOLT},
+    'u_n': {'unit': VOLT},
+    'i_l1': {'unit': AMPERE},
+    'i_l2': {'unit': AMPERE},
+    'i_l3': {'unit': AMPERE},
+    'charger_max_current': {'unit': AMPERE},
+    'charger_absolute_max_current': {'unit': AMPERE},
+    'cable_lock_mode': {'unit': None},
+    'cable_max_current': {'unit': AMPERE},
+    'unlocked_by_card': {'unit': CARD_ID},
+    'lf_l1': {'unit': PERCENT},
+    'lf_l2': {'unit': PERCENT},
+    'lf_l3': {'unit': PERCENT},
+    'lf_n': {'unit': PERCENT},
+    'car_status': {'unit': None}
 }
 
 _sensorStateClass = {
@@ -231,14 +231,13 @@ def _create_sensors_for_charger(chargerName, coordinator, correctionFactor):
 
         _LOGGER.debug(f"adding Sensor: {sensor} for charger {chargerName}")
         sensorUnit = _sensorUnits.get(sensor).get('unit') if _sensorUnits.get(sensor) else None
-        sensorName = _sensorUnits.get(sensor).get('name') if _sensorUnits.get(sensor) else sensor
         sensorStateClass = _sensorStateClass.get(sensor)
         sensorDeviceClass = _sensorDeviceClass.get(sensor)
         entities.append(
             GoeChargerSensor(
                 coordinator,
                 f"sensor.goecharger_{slugify(chargerName)}_{sensor}",
-                chargerName, sensorName, sensor, sensorUnit, sensorStateClass, sensorDeviceClass, correctionFactor
+                chargerName, sensor, sensorUnit, sensorStateClass, sensorDeviceClass, correctionFactor
             )
         )
 
@@ -300,12 +299,12 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
 
 
 class GoeChargerSensor(GoeChargerEntity, SensorEntity):
-    def __init__(self, coordinator, entity_id, chargerName, name, attribute, unit, stateClass, deviceClass, correctionFactor):
+    def __init__(self, coordinator, entity_id, chargerName, attribute, unit, stateClass, deviceClass, correctionFactor):
         """Initialize the go-eCharger sensor."""
 
         super().__init__(coordinator, chargerName)
         self.entity_id = entity_id
-        self._name = name
+        self._attr_translation_key = attribute
         self._attribute = attribute
         self._attr_native_unit_of_measurement = unit
         self._attr_state_class = stateClass
@@ -316,11 +315,6 @@ class GoeChargerSensor(GoeChargerEntity, SensorEntity):
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
 
-
-    @property
-    def name(self):
-        """Return the name of the sensor."""
-        return self._name
 
     @property
     def unique_id(self):

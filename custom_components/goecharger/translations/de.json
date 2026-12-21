@@ -48,8 +48,20 @@
         }
     },
     "entity": {
+        "number": {
+            "max_current": {
+                "name": "Max. Strom"
+            },
+            "absolute_max_current": {
+                "name": "Absoluter max. Strom"
+            },
+            "charge_limit": {
+                "name": "Ladelimit"
+            }
+        },
         "select": {
             "cable_lock_mode": {
+                "name": "Kabelverriegelung",
                 "state": {
                     "unlock_car_first": "Verriegelt, solange ein Auto angeschlossen ist",
                     "automatic": "Entriegeln, wenn das Laden beendet ist",
@@ -57,10 +69,165 @@
                 }
             },
             "stop_mode": {
+                "name": "Stoppmodus",
                 "state": {
                     "manual": "Manuell",
                     "kwh_based": "Stoppen, wenn das Ladelimit erreicht ist"
                 }
+            }
+        },
+        "sensor": {
+            "car_status": {
+                "name": "Fahrzeugstatus"
+            },
+            "charger_max_current": {
+                "name": "Eingestellter max. Strom"
+            },
+            "charger_absolute_max_current": {
+                "name": "Eingestellter absoluter max. Strom"
+            },
+            "charger_err": {
+                "name": "Fehler"
+            },
+            "charger_access": {
+                "name": "Zugangskontrolle"
+            },
+            "stop_mode": {
+                "name": "Eingestellter Stoppmodus"
+            },
+            "cable_lock_mode": {
+                "name": "Eingestellte Kabelverriegelung"
+            },
+            "cable_max_current": {
+                "name": "Max. Strom des Kabels"
+            },
+            "pre_contactor_l1": {
+                "name": "Phase L1 vor Schütz"
+            },
+            "pre_contactor_l2": {
+                "name": "Phase L2 vor Schütz"
+            },
+            "pre_contactor_l3": {
+                "name": "Phase L3 vor Schütz"
+            },
+            "post_contactor_l1": {
+                "name": "Phase L1 nach Schütz"
+            },
+            "post_contactor_l2": {
+                "name": "Phase L2 nach Schütz"
+            },
+            "post_contactor_l3": {
+                "name": "Phase L3 nach Schütz"
+            },
+            "charger_temp": {
+                "name": "Temperatur"
+            },
+            "charger_temp0": {
+                "name": "Temperatur 0"
+            },
+            "charger_temp1": {
+                "name": "Temperatur 1"
+            },
+            "charger_temp2": {
+                "name": "Temperatur 2"
+            },
+            "charger_temp3": {
+                "name": "Temperatur 3"
+            },
+            "current_session_charged_energy": {
+                "name": "Energie der Ladesitzung"
+            },
+            "current_session_charged_energy_corrected": {
+                "name": "Energie der Ladesitzung korrigiert"
+            },
+            "charge_limit": {
+                "name": "Eingestelltes Ladelimit"
+            },
+            "adapter": {
+                "name": "Adapter"
+            },
+            "unlocked_by_card": {
+                "name": "Verwendete Karte"
+            },
+            "energy_total": {
+                "name": "Gesamtenergie"
+            },
+            "energy_total_corrected": {
+                "name": "Gesamtenergie korrigiert"
+            },
+            "wifi": {
+                "name": "WLAN"
+            },
+            "u_l1": {
+                "name": "Spannung L1"
+            },
+            "u_l2": {
+                "name": "Spannung L2"
+            },
+            "u_l3": {
+                "name": "Spannung L3"
+            },
+            "u_n": {
+                "name": "Spannung N"
+            },
+            "i_l1": {
+                "name": "Strom L1"
+            },
+            "i_l2": {
+                "name": "Strom L2"
+            },
+            "i_l3": {
+                "name": "Strom L3"
+            },
+            "p_l1": {
+                "name": "Leistung L1"
+            },
+            "p_l2": {
+                "name": "Leistung L2"
+            },
+            "p_l3": {
+                "name": "Leistung L3"
+            },
+            "p_n": {
+                "name": "Leistung N"
+            },
+            "p_all": {
+                "name": "Leistung"
+            },
+            "lf_l1": {
+                "name": "Leistungsfaktor L1"
+            },
+            "lf_l2": {
+                "name": "Leistungsfaktor L2"
+            },
+            "lf_l3": {
+                "name": "Leistungsfaktor L3"
+            },
+            "lf_n": {
+                "name": "Leistungsfaktor N"
+            },
+            "firmware": {
+                "name": "Firmware"
+            },
+            "serial_number": {
+                "name": "Seriennummer"
+            },
+            "wifi_ssid": {
+                "name": "WLAN-SSID"
+            },
+            "wifi_enabled": {
+                "name": "WLAN aktiviert"
+            },
+            "timezone_offset": {
+                "name": "Zeitzonen-Offset"
+            },
+            "timezone_dst_offset": {
+                "name": "Sommerzeit-Offset"
+            }
+        },
+        "switch": {
+            "allow_charging": {
+                "name": "Laden erlaubt"
             }
         }
     },
