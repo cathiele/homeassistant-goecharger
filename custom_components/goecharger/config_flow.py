@@ -3,7 +3,6 @@ from datetime import timedelta
 import voluptuous as vol
 
 from homeassistant import config_entries
-from homeassistant.core import callback
 
 from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL
 from .const import DOMAIN, CONF_NAME, CONF_CORRECTION_FACTOR
@@ -18,11 +17,6 @@ DOCS_URL = "https://github.com/cathiele/homeassistant-goecharger"
 class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     """Config flow for go-eCharger setup."""
     VERSION = 1
-
-    @staticmethod
-    @callback
-    async def async_get_options_flow(config_entry):
-        return OptionsFlowHandler(config_entry)
 
     async def async_step_user(self, info):
         if info is not None:
