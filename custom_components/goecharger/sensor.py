@@ -18,6 +18,9 @@ from homeassistant.components.sensor import (
 from .const import CONF_CHARGERS, DOMAIN, CONF_NAME, CONF_CORRECTION_FACTOR
 from .entity import GoeChargerEntity
 
+# Read-only, updated by the coordinator: no limit.
+PARALLEL_UPDATES = 0
+
 AMPERE = 'A'
 VOLT = 'V'
 UnitOfEnergy.KILO_WATT = 'kW'

@@ -24,6 +24,9 @@ from .const import (
 from .coordinator import GoeChargerConfigEntry, GoeChargerCoordinator
 from .entity import GoeChargerEntity
 
+# One write at a time per platform: the charger handles one request at a time.
+PARALLEL_UPDATES = 1
+
 
 def _max_current_limit(data: dict) -> int:
     """Return the highest max current the settings, cable and adapter allow."""
