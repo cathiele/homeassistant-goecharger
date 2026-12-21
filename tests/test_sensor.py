@@ -2,13 +2,36 @@
 
 import pytest
 
-from homeassistant.components.sensor import ATTR_STATE_CLASS, SensorStateClass
+from goecharger import GoeCharger
+from homeassistant.components.sensor import (
+    ATTR_OPTIONS,
+    ATTR_STATE_CLASS,
+    SensorDeviceClass,
+    SensorStateClass,
+)
+from homeassistant.const import (
+    ATTR_DEVICE_CLASS,
+    ATTR_UNIT_OF_MEASUREMENT,
+    PERCENTAGE,
+    UnitOfElectricCurrent,
+    UnitOfElectricPotential,
+    UnitOfEnergy,
+    UnitOfPower,
+    UnitOfTemperature,
+)
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.goecharger.const import DOMAIN
 
-from .const import CHARGER_NAME, FIXTURE_CHARGING, MOCK_CONFIG_ENTRY_DATA
+from .const import (
+    CHARGER_NAME,
+    FIXTURE_CHARGING,
+    FIXTURE_CHARGING_10A,
+    FIXTURE_CONNECTED,
+    FIXTURE_IDLE,
+    MOCK_CONFIG_ENTRY_DATA,
+)
 
 
 @pytest.mark.parametrize("charger_fixture", [FIXTURE_CHARGING])
@@ -43,3 +66,81 @@ async def test_state_class(
     assert state.attributes.get(ATTR_STATE_CLASS) == state_class
     if state_class is SensorStateClass.MEASUREMENT:
         float(state.state)
+
+
+async def _setup(hass: HomeAssistant) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN, title=CHARGER_NAME, data=MOCK_CONFIG_ENTRY_DATA
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize("charger_fixture", [FIXTURE_CHARGING])
+@pytest.mark.parametrize(
+    ("key", "device_class", "unit", "value"),
+    [
+        ("p_all", SensorDeviceClass.POWER, UnitOfPower.KILO_WATT, "1.31"),
+        ("p_l1", SensorDeviceClass.POWER, UnitOfPower.KILO_WATT, None),
+        ("u_l1", SensorDeviceClass.VOLTAGE, UnitOfElectricPotential.VOLT, None),
+        ("i_l1", SensorDeviceClass.CURRENT, UnitOfElectricCurrent.AMPERE, None),
+        ("lf_l1", SensorDeviceClass.POWER_FACTOR, PERCENTAGE, None),
+        ("charger_temp", SensorDeviceClass.TEMPERATURE, UnitOfTemperature.CELSIUS, None),
+        ("energy_total", SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR, None),
+        ("charge_limit", SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR, None),
+        ("charger_max_current", SensorDeviceClass.CURRENT, UnitOfElectricCurrent.AMPERE, None),
+        ("cable_max_current", SensorDeviceClass.CURRENT, UnitOfElectricCurrent.AMPERE, None),
+        ("car_status", SensorDeviceClass.ENUM, None, "charging"),
+        ("charger_err", SensorDeviceClass.ENUM, None, "OK"),
+        ("adapter", SensorDeviceClass.ENUM, None, "No Adapter"),
+        ("firmware", None, None, "60.6"),
+    ],
+)
+async def test_device_class(
+    hass: HomeAssistant, mock_charger, key, device_class, unit, value
+) -> None:
+    """Test device classes and units; the states are unchanged."""
+    await _setup(hass)
+
+    state = hass.states.get(f"sensor.goecharger_{CHARGER_NAME}_{key}")
+    assert state.attributes.get(ATTR_DEVICE_CLASS) == device_class
+    assert state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) == unit
+    if value is not None:
+        assert state.state == value
+
+
+@pytest.mark.parametrize(
+    "charger_fixture",
+    [FIXTURE_IDLE, FIXTURE_CONNECTED, FIXTURE_CHARGING, FIXTURE_CHARGING_10A],
+)
+@pytest.mark.parametrize(
+    "key", ["car_status", "charger_err", "charger_access", "stop_mode", "adapter"]
+)
+async def test_enum_options(hass: HomeAssistant, mock_charger, key: str) -> None:
+    """Test the state of every ENUM sensor is one of its options."""
+    await _setup(hass)
+
+    state = hass.states.get(f"sensor.goecharger_{CHARGER_NAME}_{key}")
+    assert state.state in state.attributes[ATTR_OPTIONS]
+
+
+@pytest.mark.parametrize(
+    ("key", "options"),
+    [
+        ("car_status", GoeCharger.GO_CAR_STATUS),
+        ("charger_err", GoeCharger.GO_ERR),
+        ("charger_access", GoeCharger.GO_ACCESS),
+        ("stop_mode", GoeCharger.GO_STOP_MODE),
+        ("adapter", GoeCharger.GO_ADAPTER),
+    ],
+)
+async def test_enum_unknown_code(
+    hass: HomeAssistant, mock_charger, key: str, options: dict
+) -> None:
+    """Test every text of the library and an unknown code are valid states."""
+    await _setup(hass)
+
+    state = hass.states.get(f"sensor.goecharger_{CHARGER_NAME}_{key}")
+    assert set(options.values()) < set(state.attributes[ATTR_OPTIONS])
+    assert {"unknown", "UNKNOWN"} & set(state.attributes[ATTR_OPTIONS])

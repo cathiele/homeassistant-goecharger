@@ -1,8 +1,12 @@
 """Platform for go-eCharger sensor integration."""
 import logging
 from homeassistant.const import (
+    PERCENTAGE,
+    UnitOfElectricCurrent,
+    UnitOfElectricPotential,
+    UnitOfEnergy,
+    UnitOfPower,
     UnitOfTemperature,
-    UnitOfEnergy
 )
 
 from homeassistant import core, config_entries
@@ -15,17 +19,19 @@ from homeassistant.components.sensor import (
 )
 
 
+from goecharger import GoeCharger
+
 from .const import CONF_CHARGERS, DOMAIN, CONF_NAME, CONF_CORRECTION_FACTOR
 from .entity import GoeChargerEntity
 
 # Read-only, updated by the coordinator: no limit.
 PARALLEL_UPDATES = 0
 
-AMPERE = 'A'
-VOLT = 'V'
-UnitOfEnergy.KILO_WATT = 'kW'
+AMPERE = UnitOfElectricCurrent.AMPERE
+VOLT = UnitOfElectricPotential.VOLT
+KILO_WATT = UnitOfPower.KILO_WATT
 CARD_ID = 'Card ID'
-PERCENT = '%'
+PERCENT = PERCENTAGE
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,11 +41,11 @@ _sensorUnits = {
     'charger_temp1': {'unit': UnitOfTemperature.CELSIUS, 'name': 'Charger Temp 1'},
     'charger_temp2': {'unit': UnitOfTemperature.CELSIUS, 'name': 'Charger Temp 2'},
     'charger_temp3': {'unit': UnitOfTemperature.CELSIUS, 'name': 'Charger Temp 3'},
-    'p_l1': {'unit': UnitOfEnergy.KILO_WATT, 'name': 'Power L1'},
-    'p_l2': {'unit': UnitOfEnergy.KILO_WATT, 'name': 'Power L2'},
-    'p_l3': {'unit': UnitOfEnergy.KILO_WATT, 'name': 'Power L3'},
-    'p_n': {'unit': UnitOfEnergy.KILO_WATT, 'name': 'Power N'},
-    'p_all': {'unit': UnitOfEnergy.KILO_WATT, 'name': 'Power All'},
+    'p_l1': {'unit': KILO_WATT, 'name': 'Power L1'},
+    'p_l2': {'unit': KILO_WATT, 'name': 'Power L2'},
+    'p_l3': {'unit': KILO_WATT, 'name': 'Power L3'},
+    'p_n': {'unit': KILO_WATT, 'name': 'Power N'},
+    'p_all': {'unit': KILO_WATT, 'name': 'Power All'},
     'current_session_charged_energy': {'unit': UnitOfEnergy.KILO_WATT_HOUR, 'name': 'Current Session charged'},
     'current_session_charged_energy_corrected': {'unit': UnitOfEnergy.KILO_WATT_HOUR, 'name': 'Current Session charged corrected'},
     'energy_total': {'unit': UnitOfEnergy.KILO_WATT_HOUR, 'name': 'Total Charged'},
@@ -54,14 +60,14 @@ _sensorUnits = {
     'i_l3': {'unit': AMPERE, 'name': 'Current L3'},
     'charger_max_current': {'unit': AMPERE, 'name': 'Charger max current setting'},
     'charger_absolute_max_current': {'unit': AMPERE, 'name': 'Charger absolute max current setting'},
-    'cable_lock_mode': {'unit': '', 'name': 'Cable lock mode'},
+    'cable_lock_mode': {'unit': None, 'name': 'Cable lock mode'},
     'cable_max_current': {'unit': AMPERE, 'name': 'Cable max current'},
     'unlocked_by_card': {'unit': CARD_ID, 'name': 'Card used'},
     'lf_l1': {'unit': PERCENT, 'name': 'Power factor L1'},
     'lf_l2': {'unit': PERCENT, 'name': 'Power factor L2'},
     'lf_l3': {'unit': PERCENT, 'name': 'Power factor L3'},
     'lf_n': {'unit': PERCENT, 'name': 'Loadfactor N'},
-    'car_status': {'unit': '', 'name': 'Status'}
+    'car_status': {'unit': None, 'name': 'Status'}
 }
 
 _sensorStateClass = {
@@ -94,10 +100,50 @@ _sensorStateClass = {
 }
 
 _sensorDeviceClass = {
+    'car_status': SensorDeviceClass.ENUM,
+    'charger_err': SensorDeviceClass.ENUM,
+    'charger_access': SensorDeviceClass.ENUM,
+    'stop_mode': SensorDeviceClass.ENUM,
+    'adapter': SensorDeviceClass.ENUM,
+    'charger_max_current': SensorDeviceClass.CURRENT,
+    'charger_absolute_max_current': SensorDeviceClass.CURRENT,
+    'cable_max_current': SensorDeviceClass.CURRENT,
+    'charger_temp': SensorDeviceClass.TEMPERATURE,
+    'charger_temp0': SensorDeviceClass.TEMPERATURE,
+    'charger_temp1': SensorDeviceClass.TEMPERATURE,
+    'charger_temp2': SensorDeviceClass.TEMPERATURE,
+    'charger_temp3': SensorDeviceClass.TEMPERATURE,
+    'current_session_charged_energy': SensorDeviceClass.ENERGY,
+    'current_session_charged_energy_corrected': SensorDeviceClass.ENERGY,
+    'charge_limit': SensorDeviceClass.ENERGY,
     'energy_total': SensorDeviceClass.ENERGY,
     'energy_total_corrected': SensorDeviceClass.ENERGY,
-    'current_session_charged_energy': SensorDeviceClass.ENERGY,
-    'current_session_charged_energy_corrected': SensorDeviceClass.ENERGY
+    'u_l1': SensorDeviceClass.VOLTAGE,
+    'u_l2': SensorDeviceClass.VOLTAGE,
+    'u_l3': SensorDeviceClass.VOLTAGE,
+    'u_n': SensorDeviceClass.VOLTAGE,
+    'i_l1': SensorDeviceClass.CURRENT,
+    'i_l2': SensorDeviceClass.CURRENT,
+    'i_l3': SensorDeviceClass.CURRENT,
+    'p_l1': SensorDeviceClass.POWER,
+    'p_l2': SensorDeviceClass.POWER,
+    'p_l3': SensorDeviceClass.POWER,
+    'p_n': SensorDeviceClass.POWER,
+    'p_all': SensorDeviceClass.POWER,
+    'lf_l1': SensorDeviceClass.POWER_FACTOR,
+    'lf_l2': SensorDeviceClass.POWER_FACTOR,
+    'lf_l3': SensorDeviceClass.POWER_FACTOR,
+    'lf_n': SensorDeviceClass.POWER_FACTOR,
+}
+
+# Possible states of the ENUM sensors: the texts of the library, unchanged,
+# plus the value it reports for an unknown code.
+_sensorOptions = {
+    'car_status': [*GoeCharger.GO_CAR_STATUS.values(), 'unknown'],
+    'charger_err': [*GoeCharger.GO_ERR.values(), 'UNKNOWN'],
+    'charger_access': [*GoeCharger.GO_ACCESS.values(), 'unknown'],
+    'stop_mode': [*GoeCharger.GO_STOP_MODE.values(), 'unknown'],
+    'adapter': [*GoeCharger.GO_ADAPTER.values(), 'unknown'],
 }
 
 # Technical details: shown under "Diagnostic" on the device page and not
@@ -184,10 +230,10 @@ def _create_sensors_for_charger(chargerName, coordinator, correctionFactor):
     for sensor in _sensors:
 
         _LOGGER.debug(f"adding Sensor: {sensor} for charger {chargerName}")
-        sensorUnit = _sensorUnits.get(sensor).get('unit') if _sensorUnits.get(sensor) else ''
+        sensorUnit = _sensorUnits.get(sensor).get('unit') if _sensorUnits.get(sensor) else None
         sensorName = _sensorUnits.get(sensor).get('name') if _sensorUnits.get(sensor) else sensor
-        sensorStateClass = _sensorStateClass[sensor] if sensor in _sensorStateClass else ''
-        sensorDeviceClass = _sensorDeviceClass[sensor] if sensor in _sensorDeviceClass else ''
+        sensorStateClass = _sensorStateClass.get(sensor)
+        sensorDeviceClass = _sensorDeviceClass.get(sensor)
         entities.append(
             GoeChargerSensor(
                 coordinator,
@@ -261,9 +307,10 @@ class GoeChargerSensor(GoeChargerEntity, SensorEntity):
         self.entity_id = entity_id
         self._name = name
         self._attribute = attribute
-        self._unit = unit
+        self._attr_native_unit_of_measurement = unit
         self._attr_state_class = stateClass
         self._attr_device_class = deviceClass
+        self._attr_options = _sensorOptions.get(attribute)
         self.correctionFactor = correctionFactor
         if attribute in _diagnosticSensors:
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -282,15 +329,10 @@ class GoeChargerSensor(GoeChargerEntity, SensorEntity):
 
 
     @property
-    def state(self):
-        """Return the state of the sensor."""
+    def native_value(self):
+        """Return the value of the sensor."""
         if (self._attribute == 'energy_total_corrected'):
             return self.coordinator.data['energy_total'] * self.correctionFactor
         if (self._attribute == 'current_session_charged_energy_corrected'):
             return self.coordinator.data['current_session_charged_energy'] * self.correctionFactor   
         return self.coordinator.data[self._attribute]
-
-    @property
-    def unit_of_measurement(self):
-        """Return the unit of measurement."""
-        return self._unit
