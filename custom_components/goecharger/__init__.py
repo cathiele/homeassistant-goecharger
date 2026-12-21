@@ -120,7 +120,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
         try:
             correctionFactor = float(config[DOMAIN].get(CONF_CORRECTION_FACTOR, "1.0"))
         except:
-            _LOGGER.warn("can't convert correctionFactor, using 1.0")
+            _LOGGER.warning("can't convert correctionFactor, using 1.0")
             correctionFactor = 1.0
 
         chargers = config[DOMAIN].get(CONF_CHARGERS, [])
@@ -128,7 +128,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
         if host:
             if not serial:
                 goeCharger = GoeCharger(host)
-                status = goeCharger.requestStatus()
+                status = await hass.async_add_executor_job(goeCharger.requestStatus)
                 serial = status["serial_number"]
             chargers.append([{CONF_NAME: serial, CONF_HOST: host, CONF_CORRECTION_FACTOR: correctionFactor}])
         _LOGGER.debug(repr(chargers))
