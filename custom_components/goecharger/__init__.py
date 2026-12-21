@@ -79,6 +79,15 @@ async def async_setup_entry(hass, config):
     hass.data[DOMAIN]["api"][name] = charger
     hass.data[DOMAIN]["coordinators"][name] = coordinator
 
+    # Entries created before the config flow checked the charger have no
+    # unique ID: use the serial number, so the charger cannot be added twice.
+    serial = str(coordinator.data.get("serial_number") or "")
+    if config.unique_id is None and serial and not any(
+        entry.unique_id == serial
+        for entry in hass.config_entries.async_entries(DOMAIN)
+    ):
+        hass.config_entries.async_update_entry(config, unique_id=serial)
+
     await hass.config_entries.async_forward_entry_setups(config, PLATFORMS)
     return True
 
