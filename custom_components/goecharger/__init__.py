@@ -16,6 +16,7 @@ from .coordinator import (
     DEFAULT_UPDATE_INTERVAL,
     MIN_UPDATE_INTERVAL,
     GoeChargerCoordinator,
+    RecordingGoeCharger,
     update_interval_from_seconds,
 )
 
@@ -65,7 +66,7 @@ async def async_setup_entry(hass, config):
     _LOGGER.debug(repr(config.data))
 
     name = config.data[CONF_NAME]
-    charger = GoeCharger(config.data[CONF_HOST])
+    charger = RecordingGoeCharger(config.data[CONF_HOST])
     coordinator = GoeChargerCoordinator(
         hass,
         name,
@@ -130,7 +131,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
             host = charger[0][CONF_HOST]
             _LOGGER.debug(f"charger: '{chargerName}' host: '{host}' ")
 
-            goeCharger = GoeCharger(host)
+            goeCharger = RecordingGoeCharger(host)
             chargerApi[chargerName] = goeCharger
             coordinators[chargerName] = GoeChargerCoordinator(
                 hass, chargerName, goeCharger, scan_interval
