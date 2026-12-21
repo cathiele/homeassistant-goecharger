@@ -175,7 +175,7 @@ _sensors = [
 ]
 
 
-def _create_sensors_for_charger(chargerName, hass, correctionFactor):
+def _create_sensors_for_charger(chargerName, coordinator, correctionFactor):
     entities = []
 
     for sensor in _sensors:
@@ -187,7 +187,7 @@ def _create_sensors_for_charger(chargerName, hass, correctionFactor):
         sensorDeviceClass = _sensorDeviceClass[sensor] if sensor in _sensorDeviceClass else ''
         entities.append(
             GoeChargerSensor(
-                hass.data[DOMAIN]["coordinators"][chargerName],
+                coordinator,
                 f"sensor.goecharger_{slugify(chargerName)}_{sensor}",
                 chargerName, sensorName, sensor, sensorUnit, sensorStateClass, sensorDeviceClass, correctionFactor
             )
@@ -215,7 +215,9 @@ async def async_setup_entry(
 
     _LOGGER.debug(f"charger name: '{chargerName}'")
     _LOGGER.debug(f"config: '{config}'")
-    async_add_entities(_create_sensors_for_charger(chargerName, hass, correctionFactor))
+    async_add_entities(
+        _create_sensors_for_charger(chargerName, config_entry.runtime_data, correctionFactor)
+    )
 
 
 async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
@@ -239,7 +241,11 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
                 _LOGGER.warning("can't parse correctionFactor. Using 1.0")
                 correctionFactor = 1.0
 
-        entities.extend(_create_sensors_for_charger(chargerName, hass, correctionFactor))
+        entities.extend(
+            _create_sensors_for_charger(
+                chargerName, hass.data[DOMAIN]["coordinators"][chargerName], correctionFactor
+            )
+        )
 
     async_add_entities(entities)
 

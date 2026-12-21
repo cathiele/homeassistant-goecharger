@@ -6,10 +6,12 @@ import pytest
 import requests
 
 from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_setup_component
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.goecharger.const import DOMAIN
+from custom_components.goecharger.coordinator import async_get_coordinators
 
 from .const import CHARGER_HOST, CHARGER_NAME, MOCK_CONFIG_ENTRY_DATA
 
@@ -135,3 +137,32 @@ async def test_service_charger_unreachable(hass: HomeAssistant, mock_charger) ->
             DOMAIN, "set_max_current",
             {"charger_name": CHARGER_NAME, "max_current": 10}, blocking=True,
         )
+
+
+async def test_service_yaml_and_ui_chargers(hass: HomeAssistant, mock_charger) -> None:
+    """Test a service without charger name updates YAML and UI chargers."""
+    yaml_host = "192.168.1.11"
+    status = mock_charger.side_effect
+
+    def fake_get(url, *args, **kwargs):
+        return status(url.replace(yaml_host, CHARGER_HOST), *args, **kwargs)
+
+    mock_charger.side_effect = fake_get
+    assert await async_setup_component(
+        hass,
+        DOMAIN,
+        {DOMAIN: {"chargers": [[{"name": "charger2", "host": yaml_host}]]}},
+    )
+    await _setup(hass)
+
+    await hass.services.async_call(
+        DOMAIN, "set_max_current", {"max_current": 10}, blocking=True
+    )
+
+    urls = [call.args[0] for call in mock_charger.call_args_list]
+    assert f"http://{CHARGER_HOST}/mqtt?payload=amx=10" in urls
+    assert f"http://{yaml_host}/mqtt?payload=amx=10" in urls
+
+    # Home Assistant shuts YAML coordinators down when it stops.
+    for coordinator in async_get_coordinators(hass).values():
+        await coordinator.async_shutdown()

@@ -12,6 +12,7 @@ from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.goecharger.const import CONF_NAME, DOMAIN
+from custom_components.goecharger.coordinator import async_get_coordinators
 
 from .conftest import load_status
 from .const import CHARGER_HOST, CHARGER_NAME, FIXTURE_IDLE, MOCK_CONFIG_ENTRY_DATA
@@ -31,7 +32,9 @@ async def test_scan_interval_from_config_entry(
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    coordinator = hass.data[DOMAIN]["coordinators"][CHARGER_NAME]
+    coordinator = entry.runtime_data
+    assert coordinator.config_entry is entry
+    assert async_get_coordinators(hass) == {CHARGER_NAME: coordinator}
     assert coordinator.update_interval == timedelta(seconds=expected)
 
 
@@ -70,3 +73,5 @@ async def test_chargers_are_updated_independently(hass: HomeAssistant) -> None:
         hass.states.get("sensor.goecharger_charger2_car_status").state
         == STATE_UNAVAILABLE
     )
+    # Chargers from configuration.yaml have no config entry.
+    assert async_get_coordinators(hass)["charger1"].config_entry is None
