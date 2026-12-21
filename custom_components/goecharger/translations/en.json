@@ -27,6 +27,17 @@
             "name_exists": "A charger with this name is already configured."
         }
     },
+    "entity": {
+        "select": {
+            "cable_lock_mode": {
+                "state": {
+                    "unlock_car_first": "Locked while a car is connected",
+                    "automatic": "Unlock when charging is finished",
+                    "locked": "Always locked"
+                }
+            }
+        }
+    },
     "services": {
         "set_max_current": {
             "name": "Set max current",

@@ -27,6 +27,17 @@
             "name_exists": "Ein Charger mit diesem Namen ist bereits eingerichtet."
         }
     },
+    "entity": {
+        "select": {
+            "cable_lock_mode": {
+                "state": {
+                    "unlock_car_first": "Verriegelt, solange ein Auto angeschlossen ist",
+                    "automatic": "Entriegeln, wenn das Laden beendet ist",
+                    "locked": "Immer verriegelt"
+                }
+            }
+        }
+    },
     "services": {
         "set_max_current": {
             "name": "Setze maximalen Strom",

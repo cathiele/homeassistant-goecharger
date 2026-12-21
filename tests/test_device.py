@@ -32,4 +32,4 @@ async def test_device_info(hass: HomeAssistant, mock_charger) -> None:
 
     # Sensors and the switch belong to the same device.
     entities = er.async_entries_for_device(er.async_get(hass), device.id)
-    assert {entity.domain for entity in entities} == {"sensor", "switch"}
+    assert {entity.domain for entity in entities} == {"sensor", "switch", "number", "select"}

@@ -33,7 +33,7 @@ CHARGE_LIMIT = "charge_limit"
 SET_MAX_CURRENT_ATTR = "max_current"
 CHARGER_NAME_ATTR = "charger_name"
 
-PLATFORMS = ["sensor", "switch"]
+PLATFORMS = ["sensor", "switch", "number", "select"]
 
 
 def _to_int(value):
@@ -291,5 +291,9 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
     hass.async_create_task(async_load_platform(
         hass, "switch", DOMAIN, {CONF_CHARGERS: chargers, CHARGER_API: chargerApi}, config)
     )
+    for platform in ("number", "select"):
+        hass.async_create_task(
+            async_load_platform(hass, platform, DOMAIN, {CONF_CHARGERS: chargers}, config)
+        )
 
     return True
