@@ -1,12 +1,9 @@
 """Platform for go-eCharger switch integration."""
 import logging
 from homeassistant.components.switch import SwitchEntity
-from homeassistant.const import CONF_HOST
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant import core, config_entries
 from homeassistant.util import slugify
-
-from goecharger import GoeCharger
 
 from .const import DOMAIN, CONF_CHARGERS, CONF_NAME, CHARGER_API
 
@@ -23,15 +20,14 @@ async def async_setup_entry(
     config = config_entry.as_dict()["data"]
 
     chargerName = config[CONF_NAME]
-    host = config[CONF_HOST]
-    chargerApi = GoeCharger(host)
+    chargerApi = hass.data[DOMAIN]["api"][chargerName]
 
     entities = []
 
     attribute = "allow_charging"
     entities.append(
         GoeChargerSwitch(
-            hass.data[DOMAIN]["coordinator"],
+            hass.data[DOMAIN]["coordinators"][chargerName],
             hass,
             chargerApi,
             f"switch.goecharger_{slugify(chargerName)}_{attribute}",
@@ -61,7 +57,7 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
         attribute = "allow_charging"
         entities.append(
             GoeChargerSwitch(
-                hass.data[DOMAIN]["coordinator"],
+                hass.data[DOMAIN]["coordinators"][chargerName],
                 hass,
                 chargerApi[chargerName],
                 f"switch.goecharger_{slugify(chargerName)}_{attribute}",
@@ -123,10 +119,9 @@ class GoeChargerSwitch(CoordinatorEntity, SwitchEntity):
         return (
             super().available
             and self.coordinator.data is not None
-            and self._chargername in self.coordinator.data
         )
 
     @property
     def is_on(self):
         """Return the state of the switch."""
-        return True if self.coordinator.data[self._chargername][self._attribute] == "on" else False
+        return True if self.coordinator.data[self._attribute] == "on" else False
