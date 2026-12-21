@@ -12,6 +12,9 @@ from .const import CONF_CHARGERS, CONF_NAME, DOMAIN
 from .coordinator import GoeChargerConfigEntry, GoeChargerCoordinator
 from .entity import GoeChargerEntity
 
+# One write at a time per platform: the charger handles one request at a time.
+PARALLEL_UPDATES = 1
+
 # Option of the select -> value of the charger (ust)
 CABLE_LOCK_MODES = {
     "unlock_car_first": GoeCharger.CableLockMode.UNLOCKCARFIRST,

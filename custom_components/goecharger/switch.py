@@ -7,6 +7,9 @@ from homeassistant.util import slugify
 from .const import DOMAIN, CONF_CHARGERS, CONF_NAME, CHARGER_API
 from .entity import GoeChargerEntity
 
+# One write at a time per platform: the charger handles one request at a time.
+PARALLEL_UPDATES = 1
+
 _LOGGER = logging.getLogger(__name__)
 
 
