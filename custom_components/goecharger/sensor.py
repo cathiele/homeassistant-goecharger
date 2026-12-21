@@ -64,7 +64,29 @@ _sensorStateClass = {
     'energy_total': SensorStateClass.TOTAL_INCREASING,
     'energy_total_corrected': SensorStateClass.TOTAL_INCREASING,
     'current_session_charged_energy': SensorStateClass.TOTAL_INCREASING,
-    'current_session_charged_energy_corrected': SensorStateClass.TOTAL_INCREASING
+    'current_session_charged_energy_corrected': SensorStateClass.TOTAL_INCREASING,
+    # Measurements: enables long-term statistics.
+    'charger_temp': SensorStateClass.MEASUREMENT,
+    'charger_temp0': SensorStateClass.MEASUREMENT,
+    'charger_temp1': SensorStateClass.MEASUREMENT,
+    'charger_temp2': SensorStateClass.MEASUREMENT,
+    'charger_temp3': SensorStateClass.MEASUREMENT,
+    'u_l1': SensorStateClass.MEASUREMENT,
+    'u_l2': SensorStateClass.MEASUREMENT,
+    'u_l3': SensorStateClass.MEASUREMENT,
+    'u_n': SensorStateClass.MEASUREMENT,
+    'i_l1': SensorStateClass.MEASUREMENT,
+    'i_l2': SensorStateClass.MEASUREMENT,
+    'i_l3': SensorStateClass.MEASUREMENT,
+    'p_l1': SensorStateClass.MEASUREMENT,
+    'p_l2': SensorStateClass.MEASUREMENT,
+    'p_l3': SensorStateClass.MEASUREMENT,
+    'p_n': SensorStateClass.MEASUREMENT,
+    'p_all': SensorStateClass.MEASUREMENT,
+    'lf_l1': SensorStateClass.MEASUREMENT,
+    'lf_l2': SensorStateClass.MEASUREMENT,
+    'lf_l3': SensorStateClass.MEASUREMENT,
+    'lf_n': SensorStateClass.MEASUREMENT,
 }
 
 _sensorDeviceClass = {
