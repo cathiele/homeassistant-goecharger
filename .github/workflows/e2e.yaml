@@ -51,7 +51,7 @@ jobs:
           PY="$(which python)" e2e/run.sh
       - name: Upload the log of Home Assistant
         if: failure()
-        uses: "actions/upload-artifact@v5"
+        uses: "actions/upload-artifact@v7"
         with:
           name: ha-log-${{ matrix.python-version }}
           path: ${{ runner.temp }}/e2e/*.log
