@@ -166,11 +166,20 @@ class GoeChargerNumber(GoeChargerEntity, NumberEntity):
         return self.coordinator.data.get(self.entity_description.value_key)
 
     @property
+    def highest_current(self) -> int:
+        """Highest current of the charger: 16 A (11 kW) or 32 A (22 kW).
+
+        From the variant the charger reports (API v2), otherwise from the
+        setting (the API v1 does not report it).
+        """
+        return {11: 16, 22: 32}.get(self.coordinator.variant, self._max_current_limit)
+
+    @property
     def native_max_value(self) -> float:
         """Return the upper limit, which can depend on the charger."""
         limits = [self.entity_description.native_max_value]
         if self.entity_description.current:
-            limits.append(self._max_current_limit)
+            limits.append(self.highest_current)
         max_value_fn = self.entity_description.max_value_fn
         if max_value_fn and self.coordinator.data:
             limits.append(max_value_fn(self.coordinator.data))

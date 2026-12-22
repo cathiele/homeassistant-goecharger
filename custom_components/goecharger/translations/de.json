@@ -18,7 +18,7 @@
                     "name": "Eindeutiger Name des Chargers. Er wird in den Entitäts-IDs verwendet, z. B. sensor.goecharger_wallbox_car_status für den Namen «wallbox».",
                     "scan_interval": "Wie oft der Status vom Charger gelesen wird (mindestens 10 Sekunden).",
                     "correction_factor": "Faktor für die korrigierten Energie-Sensoren, z. B. 1.0 für keine Korrektur.",
-                    "max_current_limit": "16 A für 11-kW-Modelle, 32 A für 22-kW-Modelle. Die Zahl-Entitäten bieten keine höheren Ströme an.",
+                    "max_current_limit": "16 A für 11-kW-Modelle, 32 A für 22-kW-Modelle. Die Zahl-Entitäten bieten keine höheren Ströme an. Nur mit der API v1 verwendet: Mit der API v2 meldet der Charger sein Modell selbst.",
                     "api_version": "Automatisch verwendet die API v2, wenn der Charger sie hat (ab Hardware v3), sonst die API v1. Mit API v1 bleibt alles wie bisher; die API muss in der go-e App aktiviert sein."
                 }
             },
@@ -36,7 +36,7 @@
                     "host": "IP-Adresse oder Hostname des Chargers. Die lokale HTTP-API (API v1) muss in der go-e App aktiviert sein.",
                     "scan_interval": "Wie oft der Status vom Charger gelesen wird (mindestens 10 Sekunden).",
                     "correction_factor": "Faktor für die korrigierten Energie-Sensoren, z. B. 1.0 für keine Korrektur.",
-                    "max_current_limit": "16 A für 11-kW-Modelle, 32 A für 22-kW-Modelle. Die Zahl-Entitäten bieten keine höheren Ströme an.",
+                    "max_current_limit": "16 A für 11-kW-Modelle, 32 A für 22-kW-Modelle. Die Zahl-Entitäten bieten keine höheren Ströme an. Nur mit der API v1 verwendet: Mit der API v2 meldet der Charger sein Modell selbst.",
                     "api_version": "Automatisch verwendet die API v2, wenn der Charger sie hat (ab Hardware v3), sonst die API v1. Mit API v1 bleibt alles wie bisher; die API muss in der go-e App aktiviert sein."
                 }
             }

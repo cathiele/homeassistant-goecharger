@@ -223,3 +223,35 @@ async def test_repair_gone_when_api_enabled_again(hass: HomeAssistant, chargers)
 
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
 
+
+@pytest.mark.parametrize(
+    ("variant", "setting", "api", "expected"),
+    [
+        # API v2 reports the variant: the setting is not used
+        (11, "32", "v2", 16),
+        (22, "16", "v2", 32),
+        # API v1 does not report it: the setting is used
+        (22, "16", "v1", 16),
+        (11, "32", "v1", 32),
+    ],
+)
+async def test_highest_current_from_variant(
+    hass: HomeAssistant, chargers, variant, setting, api, expected
+) -> None:
+    """11 kW = 16 A, 22 kW = 32 A from the charger (API v2), else the setting."""
+    _, v2_status = chargers
+    v2_status["var"] = variant
+    v2_status["ama"] = 32
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="new",
+        data={**MOCK_CONFIG_ENTRY_DATA, "name": "new", "host": V2_HOST,
+              "api_version": api, "max_current_limit": int(setting)},
+        unique_id="new",
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    state = hass.states.get("number.goecharger_new_absolute_max_current")
+    assert state.attributes["max"] == expected

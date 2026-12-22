@@ -4,7 +4,7 @@ from collections import deque
 from datetime import timedelta
 import logging
 
-from aiogoecharger import ApiVersion, GoeCharger, GoeChargerError
+from aiogoecharger import ApiVersion, ChargerStatus, GoeCharger, GoeChargerError
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -148,6 +148,13 @@ class GoeChargerCoordinator(DataUpdateCoordinator):
         self.api = api
         # The other API was already tried since the last successful update
         self._other_api_checked = False
+        # Last status of the library, e.g. for values of the API v2
+        self.charger_status: ChargerStatus | None = None
+
+    @property
+    def variant(self) -> int | None:
+        """Variant in kW (11 or 22) if the charger reports it (API v2)."""
+        return self.charger_status.variant if self.charger_status else None
 
     async def _async_check_other_api(self) -> None:
         """Tell the user if the charger only answers with the other API.
@@ -191,7 +198,8 @@ class GoeChargerCoordinator(DataUpdateCoordinator):
     async def _async_update_data(self) -> dict:
         """Fetch the status from the charger."""
         try:
-            status = await async_get_sensor_values(self.api)
+            charger_status = await self.api.async_get_status()
+            status = to_sensor_values(charger_status)
         except GoeChargerError as err:
             await self._async_check_other_api()
             raise UpdateFailed(
@@ -210,6 +218,7 @@ class GoeChargerCoordinator(DataUpdateCoordinator):
                 translation_key="no_status",
                 translation_placeholders={"charger_name": self.charger_name},
             )
+        self.charger_status = charger_status
         if self.config_entry is not None:
             # The API answers (again)
             ir.async_delete_issue(
