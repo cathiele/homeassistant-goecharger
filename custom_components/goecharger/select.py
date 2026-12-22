@@ -15,6 +15,7 @@ from .const import CONF_CHARGERS, CONF_NAME, DOMAIN
 from .coordinator import GoeChargerConfigEntry, GoeChargerCoordinator
 from .entity import GoeChargerEntity, async_remove_unsupported
 from .status import CABLE_LOCK_MODE, STOP_MODE
+from .v2 import PHASE_MODES
 
 # One write at a time per platform: the charger handles one request at a time.
 PARALLEL_UPDATES = 1
@@ -46,6 +47,8 @@ class GoeChargerSelectDescription(SelectEntityDescription):
     states: dict[str, Any]
     # Only with the API v1 (the API v2 has no stop mode)
     v1_only: bool = False
+    # Only with the API v2, if the charger reports the value
+    v2_only: bool = False
 
 
 SELECTS = (
@@ -70,11 +73,27 @@ SELECTS = (
         options=list(STOP_MODES),
         v1_only=True,
     ),
+    GoeChargerSelectDescription(
+        key="phase_mode",
+        translation_key="phase_mode",
+        value_key="phase_mode",
+        setter="async_set_phase_mode",
+        values=PHASE_MODES,
+        states={option: option for option in PHASE_MODES},
+        options=list(PHASE_MODES),
+        v2_only=True,
+    ),
 )
 
 
 def _supported(coordinator: GoeChargerCoordinator, description) -> bool:
-    return not (description.v1_only and coordinator.api.api_version is ApiVersion.V2)
+    v2 = coordinator.api.api_version is ApiVersion.V2
+    if description.v1_only:
+        return not v2
+    if description.v2_only:
+        # E.g. no phase switching on older chargers
+        return v2 and (coordinator.data or {}).get(description.value_key) is not None
+    return True
 
 
 def _create_selects(coordinator: GoeChargerCoordinator, chargerName: str):

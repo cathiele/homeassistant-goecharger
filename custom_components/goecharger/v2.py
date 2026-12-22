@@ -1,6 +1,6 @@
 """Values that only the API v2 reports."""
 
-from aiogoecharger import ChargerStatus
+from aiogoecharger import ChargerStatus, PhaseMode
 
 
 def model_name(status: ChargerStatus | None) -> str:
@@ -9,3 +9,22 @@ def model_name(status: ChargerStatus | None) -> str:
         return "HOME"
     model = status.model.replace("_", " ")
     return f"{model} {status.variant} kW" if status.variant else model
+
+
+# Option of the select -> value of the charger
+PHASE_MODES = {
+    "auto": PhaseMode.AUTO,
+    "one": PhaseMode.ONE,
+    "three": PhaseMode.THREE,
+}
+
+
+def _option(options: dict, value) -> str | None:
+    return next((option for option, item in options.items() if item == value), None)
+
+
+def v2_values(status: ChargerStatus) -> dict:
+    """Return the values of the API v2 for the status of the coordinator."""
+    return {
+        "phase_mode": _option(PHASE_MODES, status.phase_mode),
+    }
