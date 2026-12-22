@@ -173,6 +173,8 @@ class Charger:
             wh=self.wh, eto=self.eto, psm=self.psm, tma=[21.25, 16.5],
             modelStatus=self.reason(), pha=self.pha(), var=self.variant, lmo=self.lmo, awp=self.awp,
             fup=self.fup, fst=self.fst,
+            # No PV data: the energy of the session is "other"
+            whs=0, whg=0, whb=0, who=self.wh,
             acu=self.current() if self.charging() else None, tpa=sum(powers), rbt=round(self.uptime_ms),
             cdi=({"type": 0, "value": round(self.uptime_ms - self.charging_ms)} if self.charging()
                  else {"type": 1, "value": round(self.charging_ms)}),

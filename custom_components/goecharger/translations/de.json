@@ -269,6 +269,18 @@
             "power_average": {
                 "name": "Leistung (Mittel 30 s)"
             },
+            "session_energy_solar": {
+                "name": "Energie der Ladung aus PV"
+            },
+            "session_energy_grid": {
+                "name": "Energie der Ladung aus dem Netz"
+            },
+            "session_energy_battery": {
+                "name": "Energie der Ladung aus der Batterie"
+            },
+            "session_energy_other": {
+                "name": "Energie der Ladung, andere Quelle"
+            },
             "charging_reason": {
                 "name": "Ladegrund",
                 "state": {

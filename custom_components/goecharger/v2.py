@@ -92,4 +92,8 @@ def v2_values(status: ChargerStatus) -> dict:
         "allowed_current": status.allowed_current,
         "charging_duration": status.charging_duration,
         "power_average": status.power_average,
+        "session_energy_solar": status.session_energy_solar,
+        "session_energy_grid": status.session_energy_grid,
+        "session_energy_battery": status.session_energy_battery,
+        "session_energy_other": status.session_energy_other,
     }

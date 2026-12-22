@@ -165,6 +165,10 @@ V2_ENTITIES = {
     "allowed_current": "sensor.{p}_allowed_current",
     "charging_duration": "sensor.{p}_charging_duration",
     "power_average": "sensor.{p}_power_average",
+    "session_energy_solar": "sensor.{p}_session_energy_solar",
+    "session_energy_grid": "sensor.{p}_session_energy_grid",
+    "session_energy_battery": "sensor.{p}_session_energy_battery",
+    "session_energy_other": "sensor.{p}_session_energy_other",
 }
 
 
@@ -193,6 +197,7 @@ async def v2_features(ha, s):
     await v2_eco_max_price(ha, s)
     await v2_pv_surplus(ha, s)
     await v2_charging_details(ha, s)
+    await v2_energy_by_source(ha, s)
     await v2_phase_switching(ha, s)
     await v2_model_restart(ha, s)
 
@@ -297,6 +302,19 @@ async def v2_charging_details(ha, s):
     check(await num(ha, f"sensor.{p}_charging_duration") == stopped, "duration of the last charging kept")
     await setv(ha, f"switch.{p}_allow_charging", "on")
     check(await wait_value(ha, f"sensor.{p}_car_status", "charging"), "charging again")
+
+
+async def v2_energy_by_source(ha, s):
+    p = APIV2["p"]
+    title("API v2: energy of the session by source")
+    await refresh(ha, APIV2)
+    session = await num(ha, f"sensor.{p}_current_session_charged_energy")
+    other = await num(ha, f"sensor.{p}_session_energy_other")
+    check(near(other, session, 0.05), f"no PV data: other = energy of the session ({other}, {session})")
+    for source in ("solar", "grid", "battery"):
+        check(await num(ha, f"sensor.{p}_session_energy_{source}") == 0, f"{source}: 0 kWh")
+    state = await ha.state(f"sensor.{p}_session_energy_other")
+    check(state["attributes"].get("state_class") == "total_increasing", "state class total increasing")
 
 
 async def v2_phase_switching(ha, s):

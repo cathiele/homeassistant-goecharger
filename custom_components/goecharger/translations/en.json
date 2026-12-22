@@ -269,6 +269,18 @@
             "power_average": {
                 "name": "Power (30 s average)"
             },
+            "session_energy_solar": {
+                "name": "Session energy from PV"
+            },
+            "session_energy_grid": {
+                "name": "Session energy from the grid"
+            },
+            "session_energy_battery": {
+                "name": "Session energy from the battery"
+            },
+            "session_energy_other": {
+                "name": "Session energy, other source"
+            },
             "charging_reason": {
                 "name": "Charging reason",
                 "state": {

@@ -81,6 +81,10 @@ _sensorUnits = {
     'allowed_current': {'unit': AMPERE},
     'charging_duration': {'unit': UnitOfTime.SECONDS},
     'power_average': {'unit': UnitOfPower.WATT},
+    'session_energy_solar': {'unit': UnitOfEnergy.KILO_WATT_HOUR},
+    'session_energy_grid': {'unit': UnitOfEnergy.KILO_WATT_HOUR},
+    'session_energy_battery': {'unit': UnitOfEnergy.KILO_WATT_HOUR},
+    'session_energy_other': {'unit': UnitOfEnergy.KILO_WATT_HOUR},
 }
 
 # Decimals shown in the UI (the state keeps all decimals). Voltages and
@@ -130,6 +134,11 @@ _sensorStateClass = {
     'lf_n': SensorStateClass.MEASUREMENT,
     'allowed_current': SensorStateClass.MEASUREMENT,
     'power_average': SensorStateClass.MEASUREMENT,
+    # Like the energy of the session: goes back to 0 for a new session
+    'session_energy_solar': SensorStateClass.TOTAL_INCREASING,
+    'session_energy_grid': SensorStateClass.TOTAL_INCREASING,
+    'session_energy_battery': SensorStateClass.TOTAL_INCREASING,
+    'session_energy_other': SensorStateClass.TOTAL_INCREASING,
 }
 
 _sensorDeviceClass = {
@@ -171,6 +180,10 @@ _sensorDeviceClass = {
     'allowed_current': SensorDeviceClass.CURRENT,
     'charging_duration': SensorDeviceClass.DURATION,
     'power_average': SensorDeviceClass.POWER,
+    'session_energy_solar': SensorDeviceClass.ENERGY,
+    'session_energy_grid': SensorDeviceClass.ENERGY,
+    'session_energy_battery': SensorDeviceClass.ENERGY,
+    'session_energy_other': SensorDeviceClass.ENERGY,
 }
 
 # Possible states of the ENUM sensors, plus the value for an unknown code.
@@ -284,7 +297,8 @@ _sensors = [
 
 
 # Only with the API v2 (added to the status by the coordinator)
-_v2Sensors = ['charging_reason', 'allowed_current', 'charging_duration', 'power_average']
+_v2Sensors = ['charging_reason', 'allowed_current', 'charging_duration', 'power_average',
+              'session_energy_solar', 'session_energy_grid', 'session_energy_battery', 'session_energy_other']
 
 
 def _create_sensors_for_charger(chargerName, coordinator, correctionFactor):

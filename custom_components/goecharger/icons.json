@@ -124,6 +124,15 @@
             },
             "charging_duration": {
                 "default": "mdi:timer-outline"
+            },
+            "session_energy_solar": {
+                "default": "mdi:solar-power"
+            },
+            "session_energy_grid": {
+                "default": "mdi:transmission-tower"
+            },
+            "session_energy_battery": {
+                "default": "mdi:home-battery"
             }
         },
         "switch": {
