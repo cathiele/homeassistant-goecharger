@@ -4,6 +4,6 @@
 pytest-homeassistant-custom-component==0.13.294
 # aiodns of Home Assistant 2025.11 does not work with pycares 5
 pycares<5
-aiogoecharger==0.1.0
+aiogoecharger==0.2.0
 # Only for tests/test_status.py: the sensors keep the values of goecharger
 goecharger==0.2.1

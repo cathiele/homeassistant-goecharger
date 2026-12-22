@@ -61,6 +61,12 @@
             "absolute_max_current": {
                 "name": "Absoluter max. Strom"
             },
+            "pv_starting_power": {
+                "name": "Eco: PV-Überschuss für den Ladestart"
+            },
+            "eco_max_price": {
+                "name": "Eco: Höchstpreis"
+            },
             "charge_limit": {
                 "name": "Ladelimit"
             }
@@ -87,6 +93,14 @@
                     "auto": "Automatisch",
                     "one": "1-phasig",
                     "three": "3-phasig"
+                }
+            },
+            "charging_mode": {
+                "name": "Lademodus",
+                "state": {
+                    "default": "Standard (sofort laden)",
+                    "eco": "Eco (tiefer Preis, PV-Überschuss)",
+                    "next_trip": "Nächste Fahrt"
                 }
             },
             "force_state": {
@@ -245,9 +259,94 @@
             },
             "timezone_dst_offset": {
                 "name": "Sommerzeit-Offset"
+            },
+            "allowed_current": {
+                "name": "Erlaubter Strom"
+            },
+            "charging_duration": {
+                "name": "Ladedauer"
+            },
+            "power_average": {
+                "name": "Leistung (Mittel 30 s)"
+            },
+            "session_energy_solar": {
+                "name": "Energie der Ladung aus PV"
+            },
+            "session_energy_grid": {
+                "name": "Energie der Ladung aus dem Netz"
+            },
+            "session_energy_battery": {
+                "name": "Energie der Ladung aus der Batterie"
+            },
+            "session_energy_other": {
+                "name": "Energie der Ladung, andere Quelle"
+            },
+            "cable_lock_status": {
+                "name": "Kabelverriegelung",
+                "state": {
+                    "unlocked": "Entriegelt",
+                    "unlock_failed": "Entriegeln fehlgeschlagen",
+                    "locked": "Verriegelt",
+                    "lock_failed": "Verriegeln fehlgeschlagen",
+                    "unlocked_power_outage": "Entriegelt (Stromausfall)"
+                }
+            },
+            "wifi_signal": {
+                "name": "WLAN-Signal"
+            },
+            "grid_frequency": {
+                "name": "Netzfrequenz"
+            },
+            "charging_reason": {
+                "name": "Ladegrund",
+                "state": {
+                    "no_charge_ctrl_data": "Lädt nicht: keine Daten der Ladesteuerung",
+                    "overtemperature": "Lädt nicht: zu heiss",
+                    "access_control_wait": "Lädt nicht: wartet auf Authentifizierung",
+                    "force_state_on": "Lädt: erzwungen ein",
+                    "force_state_off": "Lädt nicht: erzwungen aus",
+                    "scheduler": "Lädt nicht: Zeitplan",
+                    "energy_limit": "Lädt nicht: Ladelimit erreicht",
+                    "awattar_price_low": "Lädt: tiefer Strompreis",
+                    "automatic_stop_test_charge": "Lädt: Testladung für Zielzeit",
+                    "automatic_stop_not_enough_time": "Lädt: zu wenig Zeit bis zur Zielzeit",
+                    "automatic_stop": "Lädt: Zielzeit",
+                    "automatic_stop_no_clock": "Lädt: Zielzeit ohne Uhrzeit",
+                    "pv_surplus": "Lädt: PV-Überschuss",
+                    "fallback_go_e_default": "Lädt: Rückfall (go-e Standard)",
+                    "fallback_go_e_scheduler": "Lädt: Rückfall (go-e Zeitplan)",
+                    "fallback_default": "Lädt: Standard",
+                    "fallback_go_e_awattar": "Lädt nicht: Rückfall (go-e Strompreis)",
+                    "fallback_awattar": "Lädt nicht: Strompreis",
+                    "fallback_automatic_stop": "Lädt nicht: Zielzeit",
+                    "car_compatibility_keep_alive": "Lädt: hält das Auto wach",
+                    "charge_pause_not_allowed": "Lädt: Auto erlaubt keine Pause",
+                    "simulate_unplugging": "Lädt nicht: simuliertes Ausstecken",
+                    "phase_switch": "Lädt nicht: Phasenumschaltung",
+                    "min_pause_duration": "Lädt nicht: Mindestpause",
+                    "error": "Lädt nicht: Fehler",
+                    "load_management": "Lädt nicht: Lastmanagement",
+                    "ocpp": "Lädt nicht: OCPP",
+                    "reconnect_delay": "Lädt nicht: Verzögerung nach Wiederverbinden",
+                    "adapter_blocking": "Lädt nicht: Adapter blockiert",
+                    "underfrequency_control": "Lädt nicht: Unterfrequenz im Netz",
+                    "unbalanced_load": "Lädt nicht: Schieflast",
+                    "discharging_pv_battery": "Lädt: aus PV-Batterie",
+                    "grid_monitoring": "Lädt nicht: Netzüberwachung",
+                    "ocpp_fallback": "Lädt nicht: OCPP-Rückfall",
+                    "floor_detected": "Lädt nicht: Boden erkannt",
+                    "ocpp_inoperable": "Lädt nicht: OCPP nicht betriebsbereit",
+                    "undervoltage_control": "Lädt nicht: Unterspannungsregelung",
+                    "zero_setpoint": "Lädt nicht: Sollwert ist null",
+                    "initializing": "Lädt nicht: startet",
+                    "failsafe_limit": "Lädt nicht: Sicherheitslimit"
+                }
             }
         },
         "switch": {
+            "use_pv_surplus": {
+                "name": "Eco: PV-Überschuss nutzen"
+            },
             "allow_charging": {
                 "name": "Laden erlaubt"
             }

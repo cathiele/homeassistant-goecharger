@@ -3,13 +3,19 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from aiogoecharger import ApiVersion
 from homeassistant.components.number import (
     NumberDeviceClass,
     NumberEntity,
     NumberEntityDescription,
     NumberMode,
 )
-from homeassistant.const import EntityCategory, UnitOfElectricCurrent, UnitOfEnergy
+from homeassistant.const import (
+    EntityCategory,
+    UnitOfElectricCurrent,
+    UnitOfEnergy,
+    UnitOfPower,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import slugify
@@ -22,7 +28,7 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import GoeChargerConfigEntry, GoeChargerCoordinator
-from .entity import GoeChargerEntity
+from .entity import GoeChargerEntity, async_remove_unsupported
 
 # One write at a time per platform: the charger handles one request at a time.
 PARALLEL_UPDATES = 1
@@ -50,6 +56,8 @@ class GoeChargerNumberDescription(NumberEntityDescription):
     max_value_fn: Callable[[dict], float] | None = None
     # Limited to the highest current the charger supports (16 A or 32 A).
     current: bool = False
+    # Only with the API v2, if the charger reports the value
+    v2_only: bool = False
 
 
 NUMBERS = (
@@ -99,7 +107,44 @@ NUMBERS = (
         device_class=NumberDeviceClass.ENERGY,
         mode=NumberMode.BOX,
     ),
+    GoeChargerNumberDescription(
+        key="eco_max_price",
+        translation_key="eco_max_price",
+        value_key="eco_max_price",
+        setter="async_set_eco_max_price",
+        convert=float,
+        # Prices can be negative
+        native_min_value=-100,
+        native_max_value=100,
+        native_step=0.1,
+        native_unit_of_measurement="ct/kWh",
+        mode=NumberMode.BOX,
+        v2_only=True,
+    ),
+    GoeChargerNumberDescription(
+        key="pv_starting_power",
+        translation_key="pv_starting_power",
+        value_key="pv_starting_power",
+        setter="async_set_pv_starting_power",
+        convert=float,
+        native_min_value=0,
+        native_max_value=22000,
+        native_step=10,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=NumberDeviceClass.POWER,
+        mode=NumberMode.BOX,
+        v2_only=True,
+    ),
 )
+
+
+def _supported(coordinator: GoeChargerCoordinator, description) -> bool:
+    if description.v2_only:
+        return (
+            coordinator.api.api_version is ApiVersion.V2
+            and (coordinator.data or {}).get(description.value_key) is not None
+        )
+    return True
 
 
 def _create_numbers(
@@ -110,6 +155,7 @@ def _create_numbers(
     return [
         GoeChargerNumber(coordinator, chargerName, description, max_current_limit)
         for description in NUMBERS
+        if _supported(coordinator, description)
     ]
 
 
@@ -119,6 +165,13 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the numbers of a charger set up in the UI."""
+    # Remove numbers the API of the charger does not support
+    async_remove_unsupported(
+        hass,
+        "number",
+        config_entry.data[CONF_NAME],
+        [d.key for d in NUMBERS if not _supported(config_entry.runtime_data, d)],
+    )
     async_add_entities(
         _create_numbers(
             config_entry.runtime_data,

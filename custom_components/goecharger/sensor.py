@@ -1,12 +1,15 @@
 """Platform for go-eCharger sensor integration."""
 import logging
 from homeassistant.const import (
+    SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+    UnitOfFrequency,
     PERCENTAGE,
     UnitOfElectricCurrent,
     UnitOfElectricPotential,
     UnitOfEnergy,
     UnitOfPower,
     UnitOfTemperature,
+    UnitOfTime,
 )
 
 from homeassistant import core, config_entries
@@ -21,7 +24,8 @@ from homeassistant.components.sensor import (
 
 
 from .const import CONF_CHARGERS, DOMAIN, CONF_NAME, CONF_CORRECTION_FACTOR
-from .entity import GoeChargerEntity
+from .entity import GoeChargerEntity, async_remove_unsupported
+from .v2 import CABLE_LOCK_STATES, CHARGING_REASONS
 from .status import (
     ACCESS_CONTROL,
     ADAPTER,
@@ -75,7 +79,16 @@ _sensorUnits = {
     'lf_l2': {'unit': PERCENT},
     'lf_l3': {'unit': PERCENT},
     'lf_n': {'unit': PERCENT},
-    'car_status': {'unit': None}
+    'car_status': {'unit': None},
+    'allowed_current': {'unit': AMPERE},
+    'charging_duration': {'unit': UnitOfTime.SECONDS},
+    'power_average': {'unit': UnitOfPower.WATT},
+    'session_energy_solar': {'unit': UnitOfEnergy.KILO_WATT_HOUR},
+    'session_energy_grid': {'unit': UnitOfEnergy.KILO_WATT_HOUR},
+    'session_energy_battery': {'unit': UnitOfEnergy.KILO_WATT_HOUR},
+    'session_energy_other': {'unit': UnitOfEnergy.KILO_WATT_HOUR},
+    'wifi_signal': {'unit': SIGNAL_STRENGTH_DECIBELS_MILLIWATT},
+    'grid_frequency': {'unit': UnitOfFrequency.HERTZ},
 }
 
 # Decimals shown in the UI (the state keeps all decimals). Voltages and
@@ -91,6 +104,10 @@ _sensorDisplayPrecision = {
     'charger_max_current': 0,
     'charger_absolute_max_current': 0,
     'cable_max_current': 0,
+    'allowed_current': 0,
+    'charging_duration': 0,
+    'power_average': 0,
+    'grid_frequency': 2,
 }
 
 _sensorStateClass = {
@@ -120,9 +137,20 @@ _sensorStateClass = {
     'lf_l2': SensorStateClass.MEASUREMENT,
     'lf_l3': SensorStateClass.MEASUREMENT,
     'lf_n': SensorStateClass.MEASUREMENT,
+    'allowed_current': SensorStateClass.MEASUREMENT,
+    'power_average': SensorStateClass.MEASUREMENT,
+    # Like the energy of the session: goes back to 0 for a new session
+    'session_energy_solar': SensorStateClass.TOTAL_INCREASING,
+    'session_energy_grid': SensorStateClass.TOTAL_INCREASING,
+    'session_energy_battery': SensorStateClass.TOTAL_INCREASING,
+    'session_energy_other': SensorStateClass.TOTAL_INCREASING,
+    'wifi_signal': SensorStateClass.MEASUREMENT,
+    'grid_frequency': SensorStateClass.MEASUREMENT,
 }
 
 _sensorDeviceClass = {
+    'charging_reason': SensorDeviceClass.ENUM,
+    'cable_lock_status': SensorDeviceClass.ENUM,
     'car_status': SensorDeviceClass.ENUM,
     'charger_err': SensorDeviceClass.ENUM,
     'charger_access': SensorDeviceClass.ENUM,
@@ -157,10 +185,21 @@ _sensorDeviceClass = {
     'lf_l2': SensorDeviceClass.POWER_FACTOR,
     'lf_l3': SensorDeviceClass.POWER_FACTOR,
     'lf_n': SensorDeviceClass.POWER_FACTOR,
+    'allowed_current': SensorDeviceClass.CURRENT,
+    'charging_duration': SensorDeviceClass.DURATION,
+    'power_average': SensorDeviceClass.POWER,
+    'session_energy_solar': SensorDeviceClass.ENERGY,
+    'session_energy_grid': SensorDeviceClass.ENERGY,
+    'session_energy_battery': SensorDeviceClass.ENERGY,
+    'session_energy_other': SensorDeviceClass.ENERGY,
+    'wifi_signal': SensorDeviceClass.SIGNAL_STRENGTH,
+    'grid_frequency': SensorDeviceClass.FREQUENCY,
 }
 
 # Possible states of the ENUM sensors, plus the value for an unknown code.
 _sensorOptions = {
+    'charging_reason': list(CHARGING_REASONS.values()),
+    'cable_lock_status': list(CABLE_LOCK_STATES),
     'car_status': [*CAR_STATUS.values(), UNKNOWN],
     'charger_err': [*CHARGER_ERROR.values(), UNKNOWN_ERROR],
     'charger_access': [*ACCESS_CONTROL.values(), UNKNOWN],
@@ -189,6 +228,8 @@ _diagnosticSensors = {
     'wifi_enabled',
     'timezone_offset',
     'timezone_dst_offset',
+    'wifi_signal',
+    'grid_frequency',
 }
 
 # Rarely needed details: not enabled for new chargers, can be enabled on
@@ -211,6 +252,8 @@ _disabledByDefaultSensors = {
     'wifi_enabled',
     'timezone_offset',
     'timezone_dst_offset',
+    'wifi_signal',
+    'grid_frequency',
 }
 
 _sensors = [
@@ -268,10 +311,17 @@ _sensors = [
 ]
 
 
+# Only with the API v2 (added to the status by the coordinator)
+_v2Sensors = ['charging_reason', 'allowed_current', 'charging_duration', 'power_average',
+              'session_energy_solar', 'session_energy_grid', 'session_energy_battery', 'session_energy_other',
+              'cable_lock_status', 'wifi_signal', 'grid_frequency']
+
+
 def _create_sensors_for_charger(chargerName, coordinator, correctionFactor):
     entities = []
 
-    for sensor in _sensors:
+    data = coordinator.data or {}
+    for sensor in [*_sensors, *(s for s in _v2Sensors if s in data)]:
 
         _LOGGER.debug(f"adding Sensor: {sensor} for charger {chargerName}")
         sensorUnit = _sensorUnits.get(sensor).get('unit') if _sensorUnits.get(sensor) else None
@@ -307,6 +357,11 @@ async def async_setup_entry(
 
     _LOGGER.debug(f"charger name: '{chargerName}'")
     _LOGGER.debug(f"config: '{config}'")
+    # Remove sensors the API of the charger does not support
+    data = config_entry.runtime_data.data or {}
+    async_remove_unsupported(
+        hass, "sensor", chargerName, [s for s in _v2Sensors if s not in data]
+    )
     async_add_entities(
         _create_sensors_for_charger(chargerName, config_entry.runtime_data, correctionFactor)
     )

@@ -61,6 +61,12 @@
             "absolute_max_current": {
                 "name": "Absolute max current"
             },
+            "pv_starting_power": {
+                "name": "Eco: PV surplus to start charging"
+            },
+            "eco_max_price": {
+                "name": "Eco: highest price"
+            },
             "charge_limit": {
                 "name": "Charge limit"
             }
@@ -87,6 +93,14 @@
                     "auto": "Automatic",
                     "one": "1 phase",
                     "three": "3 phases"
+                }
+            },
+            "charging_mode": {
+                "name": "Charging mode",
+                "state": {
+                    "default": "Default (charge at once)",
+                    "eco": "Eco (low price, PV surplus)",
+                    "next_trip": "Next trip"
                 }
             },
             "force_state": {
@@ -245,9 +259,94 @@
             },
             "timezone_dst_offset": {
                 "name": "Daylight saving time offset"
+            },
+            "allowed_current": {
+                "name": "Allowed current"
+            },
+            "charging_duration": {
+                "name": "Charging duration"
+            },
+            "power_average": {
+                "name": "Power (30 s average)"
+            },
+            "session_energy_solar": {
+                "name": "Session energy from PV"
+            },
+            "session_energy_grid": {
+                "name": "Session energy from the grid"
+            },
+            "session_energy_battery": {
+                "name": "Session energy from the battery"
+            },
+            "session_energy_other": {
+                "name": "Session energy, other source"
+            },
+            "cable_lock_status": {
+                "name": "Cable lock",
+                "state": {
+                    "unlocked": "Unlocked",
+                    "unlock_failed": "Unlocking failed",
+                    "locked": "Locked",
+                    "lock_failed": "Locking failed",
+                    "unlocked_power_outage": "Unlocked (power outage)"
+                }
+            },
+            "wifi_signal": {
+                "name": "Wi-Fi signal"
+            },
+            "grid_frequency": {
+                "name": "Grid frequency"
+            },
+            "charging_reason": {
+                "name": "Charging reason",
+                "state": {
+                    "no_charge_ctrl_data": "Not charging: no data from the charge control",
+                    "overtemperature": "Not charging: too hot",
+                    "access_control_wait": "Not charging: waiting for authentication",
+                    "force_state_on": "Charging: forced on",
+                    "force_state_off": "Not charging: forced off",
+                    "scheduler": "Not charging: schedule",
+                    "energy_limit": "Not charging: charge limit reached",
+                    "awattar_price_low": "Charging: low electricity price",
+                    "automatic_stop_test_charge": "Charging: test charge for the target time",
+                    "automatic_stop_not_enough_time": "Charging: not enough time until the target time",
+                    "automatic_stop": "Charging: target time",
+                    "automatic_stop_no_clock": "Charging: target time without clock",
+                    "pv_surplus": "Charging: PV surplus",
+                    "fallback_go_e_default": "Charging: fallback (go-e default)",
+                    "fallback_go_e_scheduler": "Charging: fallback (go-e schedule)",
+                    "fallback_default": "Charging: default",
+                    "fallback_go_e_awattar": "Not charging: fallback (go-e electricity price)",
+                    "fallback_awattar": "Not charging: electricity price",
+                    "fallback_automatic_stop": "Not charging: target time",
+                    "car_compatibility_keep_alive": "Charging: keeps the car awake",
+                    "charge_pause_not_allowed": "Charging: the car does not allow a pause",
+                    "simulate_unplugging": "Not charging: simulated unplugging",
+                    "phase_switch": "Not charging: switching phases",
+                    "min_pause_duration": "Not charging: minimum pause",
+                    "error": "Not charging: error",
+                    "load_management": "Not charging: load management",
+                    "ocpp": "Not charging: OCPP",
+                    "reconnect_delay": "Not charging: delay after reconnecting",
+                    "adapter_blocking": "Not charging: adapter blocks",
+                    "underfrequency_control": "Not charging: underfrequency in the grid",
+                    "unbalanced_load": "Not charging: unbalanced load",
+                    "discharging_pv_battery": "Charging: from the PV battery",
+                    "grid_monitoring": "Not charging: grid monitoring",
+                    "ocpp_fallback": "Not charging: OCPP fallback",
+                    "floor_detected": "Not charging: floor detected",
+                    "ocpp_inoperable": "Not charging: OCPP inoperable",
+                    "undervoltage_control": "Not charging: undervoltage control",
+                    "zero_setpoint": "Not charging: setpoint is zero",
+                    "initializing": "Not charging: starting up",
+                    "failsafe_limit": "Not charging: failsafe limit"
+                }
             }
         },
         "switch": {
+            "use_pv_surplus": {
+                "name": "Eco: use PV surplus"
+            },
             "allow_charging": {
                 "name": "Charging allowed"
             }

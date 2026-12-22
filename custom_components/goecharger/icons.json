@@ -1,6 +1,12 @@
 {
     "entity": {
         "number": {
+            "eco_max_price": {
+                "default": "mdi:currency-eur"
+            },
+            "pv_starting_power": {
+                "default": "mdi:solar-power"
+            },
             "charge_limit": {
                 "default": "mdi:battery-charging-high"
             }
@@ -27,6 +33,14 @@
                     "auto": "mdi:sine-wave",
                     "one": "mdi:numeric-1-circle-outline",
                     "three": "mdi:numeric-3-circle-outline"
+                }
+            },
+            "charging_mode": {
+                "default": "mdi:ev-station",
+                "state": {
+                    "default": "mdi:flash",
+                    "eco": "mdi:leaf",
+                    "next_trip": "mdi:car-clock"
                 }
             },
             "force_state": {
@@ -101,9 +115,40 @@
             },
             "post_contactor_l3": {
                 "default": "mdi:sine-wave"
+            },
+            "charging_reason": {
+                "default": "mdi:help-circle-outline"
+            },
+            "cable_lock_status": {
+                "default": "mdi:lock-question",
+                "state": {
+                    "unlocked": "mdi:lock-open-variant",
+                    "unlock_failed": "mdi:lock-alert",
+                    "locked": "mdi:lock",
+                    "lock_failed": "mdi:lock-alert",
+                    "unlocked_power_outage": "mdi:lock-open-alert"
+                }
+            },
+            "allowed_current": {
+                "default": "mdi:current-ac"
+            },
+            "charging_duration": {
+                "default": "mdi:timer-outline"
+            },
+            "session_energy_solar": {
+                "default": "mdi:solar-power"
+            },
+            "session_energy_grid": {
+                "default": "mdi:transmission-tower"
+            },
+            "session_energy_battery": {
+                "default": "mdi:home-battery"
             }
         },
         "switch": {
+            "use_pv_surplus": {
+                "default": "mdi:solar-power-variant"
+            },
             "allow_charging": {
                 "default": "mdi:ev-station",
                 "state": {

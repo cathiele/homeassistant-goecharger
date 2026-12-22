@@ -157,6 +157,21 @@ V2_ENTITIES = {
     "restart": "button.{p}_restart",
     "phase_mode": "select.{p}_phase_mode",
     "force_state": "select.{p}_force_state",
+    "charging_reason": "sensor.{p}_charging_reason",
+    "charging_mode": "select.{p}_charging_mode",
+    "eco_max_price": "number.{p}_eco_max_price",
+    "use_pv_surplus": "switch.{p}_use_pv_surplus",
+    "pv_starting_power": "number.{p}_pv_starting_power",
+    "allowed_current": "sensor.{p}_allowed_current",
+    "charging_duration": "sensor.{p}_charging_duration",
+    "power_average": "sensor.{p}_power_average",
+    "session_energy_solar": "sensor.{p}_session_energy_solar",
+    "session_energy_grid": "sensor.{p}_session_energy_grid",
+    "session_energy_battery": "sensor.{p}_session_energy_battery",
+    "session_energy_other": "sensor.{p}_session_energy_other",
+    "cable_lock_status": "sensor.{p}_cable_lock_status",
+    "wifi_signal": "sensor.{p}_wifi_signal",
+    "grid_frequency": "sensor.{p}_grid_frequency",
 }
 
 
@@ -180,6 +195,14 @@ async def v2_features(ha, s):
     await sim(s, APIV2["port"], plug=1, phases=3, psm=0)
     await setv(ha, f"number.{APIV2['p']}_max_current", 6)
     await v2_force_charging(ha, s)
+    await v2_charging_reason(ha, s)
+    await v2_charging_mode(ha, s)
+    await v2_eco_max_price(ha, s)
+    await v2_pv_surplus(ha, s)
+    await v2_charging_details(ha, s)
+    await v2_energy_by_source(ha, s)
+    await v2_cable_lock_status(ha, s)
+    await v2_wifi_signal_grid_frequency(ha, s)
     await v2_phase_switching(ha, s)
     await v2_model_restart(ha, s)
 
@@ -203,6 +226,121 @@ async def v2_force_charging(ha, s):
     check(await wait_value(ha, force, "neutral"), "switch on -> force charging neutral")
     check(await wait_value(ha, f"sensor.{p}_car_status", "charging"), "charging again")
     check(await setv(ha, force, "maybe") != 200, "unknown option refused")
+
+
+async def v2_charging_reason(ha, s):
+    p = APIV2["p"]
+    reason = f"sensor.{p}_charging_reason"
+    title("API v2: charging reason")
+    check(await wait_value(ha, reason, "fallback_default"), "reason: default")
+    await setv(ha, f"switch.{p}_allow_charging", "off")
+    check(await wait_value(ha, reason, "force_state_off"), "switch off: reason forced off")
+    await setv(ha, f"switch.{p}_allow_charging", "on")
+    check(await wait_value(ha, reason, "fallback_default"), "switch on: reason default")
+    state = await ha.state(reason)
+    check(len(state["attributes"]["options"]) == 40, "40 reasons")
+
+
+async def v2_charging_mode(ha, s):
+    port, p = APIV2["port"], APIV2["p"]
+    mode = f"select.{p}_charging_mode"
+    title("API v2: charging mode")
+    check(await wait_value(ha, mode, "default"), "charging mode: default")
+    for option, value in (("eco", 4), ("next_trip", 5), ("default", 3)):
+        check(await setv(ha, mode, option) == 200, f"charging mode {option}")
+        check((await sim_state(s, port))["lmo"] == value, f"charger: lmo {value}")
+        check(await ha.value(mode) == option, "shown at once")
+    check(await setv(ha, mode, "turbo") != 200, "unknown option refused")
+    check(await wait_value(ha, f"sensor.{p}_car_status", "charging"), "still charging")
+
+
+async def v2_eco_max_price(ha, s):
+    port, p = APIV2["port"], APIV2["p"]
+    price = f"number.{p}_eco_max_price"
+    title("API v2: highest price of the eco mode")
+    check(await wait_num(ha, price, 3), "eco price: 3 ct/kWh")
+    for value in (12.5, -1.5):
+        check(await setv(ha, price, value) == 200, f"eco price {value}")
+        check((await sim_state(s, port))["awp"] == value, f"charger: awp {value}")
+        check(await num(ha, price) == value, "shown at once")
+    check(await setv(ha, price, 500) != 200, "500 ct/kWh refused")
+    check((await sim_state(s, port))["awp"] == -1.5, "charger: unchanged")
+    await setv(ha, price, 3)
+
+
+async def v2_pv_surplus(ha, s):
+    port, p = APIV2["port"], APIV2["p"]
+    use, start = f"switch.{p}_use_pv_surplus", f"number.{p}_pv_starting_power"
+    title("API v2: PV surplus")
+    check(await wait_value(ha, use, "off"), "use PV surplus: off")
+    check(await setv(ha, use, "on") == 200, "use PV surplus on")
+    check((await sim_state(s, port))["fup"] is True, "charger: fup true")
+    check(await ha.value(use) == "on", "shown at once")
+    check(await setv(ha, use, "off") == 200, "use PV surplus off")
+    check((await sim_state(s, port))["fup"] is False, "charger: fup false")
+    check(await num(ha, start) == 1400, "starting power: 1400 W")
+    check(await setv(ha, start, 2300) == 200, "starting power 2300 W")
+    check((await sim_state(s, port))["fst"] == 2300, "charger: fst 2300")
+    check(await num(ha, start) == 2300, "shown at once")
+    check(await setv(ha, start, -5) != 200, "negative power refused")
+    await setv(ha, start, 1400)
+
+
+async def v2_charging_details(ha, s):
+    p = APIV2["p"]
+    title("API v2: allowed current, charging duration, average power")
+    await refresh(ha, APIV2)
+    check(await num(ha, f"sensor.{p}_allowed_current") == 6, "allowed current 6 A")
+    check(near(await num(ha, f"sensor.{p}_power_average"), 3 * 230 * 6 * 0.95, 1),
+          "average power = power of 3 phases in W")
+    first = await num(ha, f"sensor.{p}_charging_duration")
+    await asyncio.sleep(1)
+    await refresh(ha, APIV2)
+    later = await num(ha, f"sensor.{p}_charging_duration")
+    check(first is not None and later > first, f"charging duration goes up ({first} -> {later})")
+    await setv(ha, f"switch.{p}_allow_charging", "off")
+    check(await wait_value(ha, f"sensor.{p}_allowed_current", "unknown"), "not charging: no allowed current")
+    check(await wait_num(ha, f"sensor.{p}_power_average", 0), "not charging: 0 W")
+    stopped = await num(ha, f"sensor.{p}_charging_duration")
+    await asyncio.sleep(1)
+    await refresh(ha, APIV2)
+    check(await num(ha, f"sensor.{p}_charging_duration") == stopped, "duration of the last charging kept")
+    await setv(ha, f"switch.{p}_allow_charging", "on")
+    check(await wait_value(ha, f"sensor.{p}_car_status", "charging"), "charging again")
+
+
+async def v2_energy_by_source(ha, s):
+    p = APIV2["p"]
+    title("API v2: energy of the session by source")
+    await refresh(ha, APIV2)
+    session = await num(ha, f"sensor.{p}_current_session_charged_energy")
+    other = await num(ha, f"sensor.{p}_session_energy_other")
+    check(near(other, session, 0.05), f"no PV data: other = energy of the session ({other}, {session})")
+    for source in ("solar", "grid", "battery"):
+        check(await num(ha, f"sensor.{p}_session_energy_{source}") == 0, f"{source}: 0 kWh")
+    state = await ha.state(f"sensor.{p}_session_energy_other")
+    check(state["attributes"].get("state_class") == "total_increasing", "state class total increasing")
+
+
+async def v2_cable_lock_status(ha, s):
+    port, p = APIV2["port"], APIV2["p"]
+    lock = f"sensor.{p}_cable_lock_status"
+    title("API v2: state of the cable lock")
+    check(await wait_value(ha, lock, "locked"), "car connected: locked")
+    await sim(s, port, plug=0)
+    check(await wait_value(ha, lock, "unlocked"), "car unplugged: unlocked")
+    await sim(s, port, plug=1)
+    check(await wait_value(ha, lock, "locked"), "car plugged in: locked")
+    check(await wait_value(ha, f"sensor.{p}_car_status", "charging"), "charging again")
+
+
+async def v2_wifi_signal_grid_frequency(ha, s):
+    p = APIV2["p"]
+    title("API v2: Wi-Fi signal and grid frequency (diagnostic, disabled)")
+    for key in ("wifi_signal", "grid_frequency"):
+        entry_ = await ha.registry(f"sensor.{p}_{key}")
+        check(entry_ is not None and entry_.get("disabled_by") == "integration"
+              and entry_.get("entity_category") == "diagnostic", f"{key}: diagnostic, disabled")
 
 
 async def v2_phase_switching(ha, s):

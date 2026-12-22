@@ -52,6 +52,10 @@ class Charger:
         self.amp = 6
         self.ama = 16
         self.frc = 0  # 0 neutral, 1 off, 2 on
+        self.lmo = 3  # charging mode (API v2): 3 default, 4 eco, 5 next trip
+        self.awp = 3.0  # eco mode: highest price in ct/kWh
+        self.fup = False  # eco mode: use PV surplus
+        self.fst = 1400.0  # eco mode: PV surplus in W to start charging
         self.limit_wh = 18000.0  # stored charge limit
         self.limit_active = False
         self.ust = 0
@@ -62,6 +66,9 @@ class Charger:
         self.requests = 0
         self.last = time.monotonic()
         self.writes: list[str] = []
+        self.uptime_ms = float(self.v2_base["rbt"])  # rbt
+        self.charging_ms = 0.0  # duration of the current or last charging
+        self.was_charging = False
 
     # --- physics ---
     def charging(self) -> bool:
@@ -86,6 +93,11 @@ class Charger:
         dt = (now - self.last) * SPEED
         self.last = now
         energy = sum(self.phase_powers()) * dt / 3600
+        self.uptime_ms += dt * 1000
+        if self.charging():
+            # A new charging starts from 0
+            self.charging_ms = (self.charging_ms if self.was_charging else 0) + dt * 1000
+        self.was_charging = self.charging()
         if self.limit_active and self.charging() and self.wh + energy >= self.limit_wh:
             energy = max(self.limit_wh - self.wh, 0)
             self.finished = True
@@ -159,7 +171,15 @@ class Charger:
             car=self.car(), amp=self.amp, ama=self.ama, frc=self.frc, alw=self.charging(),
             ust=self.ust, cbl=CABLE_MAX, dwo=self.limit_wh if self.limit_active else None,
             wh=self.wh, eto=self.eto, psm=self.psm, tma=[21.25, 16.5],
-            modelStatus=self.reason(), pha=self.pha(), var=self.variant,
+            modelStatus=self.reason(), pha=self.pha(), var=self.variant, lmo=self.lmo, awp=self.awp,
+            fup=self.fup, fst=self.fst,
+            # No PV data: the energy of the session is "other"
+            whs=0, whg=0, whb=0, who=self.wh,
+            cus=3 if self.plugged else 1,  # locked while a car is connected
+            rssi=-55, fhz=50.01,
+            acu=self.current() if self.charging() else None, tpa=sum(powers), rbt=round(self.uptime_ms),
+            cdi=({"type": 0, "value": round(self.uptime_ms - self.charging_ms)} if self.charging()
+                 else {"type": 1, "value": round(self.charging_ms)}),
             sse=self.serial, mtp=f"go-eCharger/{self.serial}", fna="Simulated-Garage",
             data='{"url":"https://data.v3.go-e.io/data_ng?e=SIMTOKEN"}',
             ccw={"ssid": "SIM-SSID", "ip": "10.9.8.7"},
@@ -181,6 +201,18 @@ class Charger:
             self.frc = int(value)
         elif key == "psm":
             self.psm = int(value)
+        elif key == "fup":
+            self.fup = bool(value)
+        elif key == "fst":
+            if float(value) < 0:
+                return "value out of range"
+            self.fst = float(value)
+        elif key == "awp":
+            self.awp = float(value)
+        elif key == "lmo":
+            if int(value) not in (3, 4, 5):
+                return "value out of range"
+            self.lmo = int(value)
         elif key == "rst":
             self.restarts += 1
             self.down_until = time.monotonic() + 3
@@ -232,8 +264,8 @@ def make_app(c: Charger) -> web.Application:
             "v1": c.v1_enabled, "v2": c.v2_enabled, "offline": c.offline, "car": c.car(),
             "plugged": c.plugged, "phases": c.phases, "amp": c.amp, "ama": c.ama, "frc": c.frc,
             "limit_wh": c.limit_wh, "limit_active": c.limit_active, "wh": round(c.wh, 1),
-            "ust": c.ust, "variant": c.variant, "psm": c.psm, "restarts": c.restarts,
-            "active_phases": c.active_phases(), "current": c.current(), "power_w": round(sum(c.phase_powers()), 1),
+            "ust": c.ust, "variant": c.variant, "psm": c.psm, "lmo": c.lmo, "awp": c.awp, "fup": c.fup, "fst": c.fst, "restarts": c.restarts,
+            "active_phases": c.active_phases(), "charging_s": round(c.charging_ms / 1000), "current": c.current(), "power_w": round(sum(c.phase_powers()), 1),
             "requests": c.requests, "writes": c.writes[-20:],
         })
 
