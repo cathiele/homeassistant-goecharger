@@ -54,6 +54,8 @@ class Charger:
         self.frc = 0  # 0 neutral, 1 off, 2 on
         self.lmo = 3  # charging mode (API v2): 3 default, 4 eco, 5 next trip
         self.awp = 3.0  # eco mode: highest price in ct/kWh
+        self.fup = False  # eco mode: use PV surplus
+        self.fst = 1400.0  # eco mode: PV surplus in W to start charging
         self.limit_wh = 18000.0  # stored charge limit
         self.limit_active = False
         self.ust = 0
@@ -162,6 +164,7 @@ class Charger:
             ust=self.ust, cbl=CABLE_MAX, dwo=self.limit_wh if self.limit_active else None,
             wh=self.wh, eto=self.eto, psm=self.psm, tma=[21.25, 16.5],
             modelStatus=self.reason(), pha=self.pha(), var=self.variant, lmo=self.lmo, awp=self.awp,
+            fup=self.fup, fst=self.fst,
             sse=self.serial, mtp=f"go-eCharger/{self.serial}", fna="Simulated-Garage",
             data='{"url":"https://data.v3.go-e.io/data_ng?e=SIMTOKEN"}',
             ccw={"ssid": "SIM-SSID", "ip": "10.9.8.7"},
@@ -183,6 +186,12 @@ class Charger:
             self.frc = int(value)
         elif key == "psm":
             self.psm = int(value)
+        elif key == "fup":
+            self.fup = bool(value)
+        elif key == "fst":
+            if float(value) < 0:
+                return "value out of range"
+            self.fst = float(value)
         elif key == "awp":
             self.awp = float(value)
         elif key == "lmo":
@@ -240,7 +249,7 @@ def make_app(c: Charger) -> web.Application:
             "v1": c.v1_enabled, "v2": c.v2_enabled, "offline": c.offline, "car": c.car(),
             "plugged": c.plugged, "phases": c.phases, "amp": c.amp, "ama": c.ama, "frc": c.frc,
             "limit_wh": c.limit_wh, "limit_active": c.limit_active, "wh": round(c.wh, 1),
-            "ust": c.ust, "variant": c.variant, "psm": c.psm, "lmo": c.lmo, "awp": c.awp, "restarts": c.restarts,
+            "ust": c.ust, "variant": c.variant, "psm": c.psm, "lmo": c.lmo, "awp": c.awp, "fup": c.fup, "fst": c.fst, "restarts": c.restarts,
             "active_phases": c.active_phases(), "current": c.current(), "power_w": round(sum(c.phase_powers()), 1),
             "requests": c.requests, "writes": c.writes[-20:],
         })

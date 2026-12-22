@@ -4,6 +4,9 @@
             "eco_max_price": {
                 "default": "mdi:currency-eur"
             },
+            "pv_starting_power": {
+                "default": "mdi:solar-power"
+            },
             "charge_limit": {
                 "default": "mdi:battery-charging-high"
             }
@@ -118,6 +121,9 @@
             }
         },
         "switch": {
+            "use_pv_surplus": {
+                "default": "mdi:solar-power-variant"
+            },
             "allow_charging": {
                 "default": "mdi:ev-station",
                 "state": {

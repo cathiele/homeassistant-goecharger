@@ -61,6 +61,9 @@
             "absolute_max_current": {
                 "name": "Absolute max current"
             },
+            "pv_starting_power": {
+                "name": "Eco: PV surplus to start charging"
+            },
             "eco_max_price": {
                 "name": "Eco: highest price"
             },
@@ -304,6 +307,9 @@
             }
         },
         "switch": {
+            "use_pv_surplus": {
+                "name": "Eco: use PV surplus"
+            },
             "allow_charging": {
                 "name": "Charging allowed"
             }

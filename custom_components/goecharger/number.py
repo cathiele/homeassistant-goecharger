@@ -10,7 +10,12 @@ from homeassistant.components.number import (
     NumberEntityDescription,
     NumberMode,
 )
-from homeassistant.const import EntityCategory, UnitOfElectricCurrent, UnitOfEnergy
+from homeassistant.const import (
+    EntityCategory,
+    UnitOfElectricCurrent,
+    UnitOfEnergy,
+    UnitOfPower,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import slugify
@@ -113,6 +118,20 @@ NUMBERS = (
         native_max_value=100,
         native_step=0.1,
         native_unit_of_measurement="ct/kWh",
+        mode=NumberMode.BOX,
+        v2_only=True,
+    ),
+    GoeChargerNumberDescription(
+        key="pv_starting_power",
+        translation_key="pv_starting_power",
+        value_key="pv_starting_power",
+        setter="async_set_pv_starting_power",
+        convert=float,
+        native_min_value=0,
+        native_max_value=22000,
+        native_step=10,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=NumberDeviceClass.POWER,
         mode=NumberMode.BOX,
         v2_only=True,
     ),

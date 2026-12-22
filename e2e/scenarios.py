@@ -160,6 +160,8 @@ V2_ENTITIES = {
     "charging_reason": "sensor.{p}_charging_reason",
     "charging_mode": "select.{p}_charging_mode",
     "eco_max_price": "number.{p}_eco_max_price",
+    "use_pv_surplus": "switch.{p}_use_pv_surplus",
+    "pv_starting_power": "number.{p}_pv_starting_power",
 }
 
 
@@ -186,6 +188,7 @@ async def v2_features(ha, s):
     await v2_charging_reason(ha, s)
     await v2_charging_mode(ha, s)
     await v2_eco_max_price(ha, s)
+    await v2_pv_surplus(ha, s)
     await v2_phase_switching(ha, s)
     await v2_model_restart(ha, s)
 
@@ -249,6 +252,24 @@ async def v2_eco_max_price(ha, s):
     check(await setv(ha, price, 500) != 200, "500 ct/kWh refused")
     check((await sim_state(s, port))["awp"] == -1.5, "charger: unchanged")
     await setv(ha, price, 3)
+
+
+async def v2_pv_surplus(ha, s):
+    port, p = APIV2["port"], APIV2["p"]
+    use, start = f"switch.{p}_use_pv_surplus", f"number.{p}_pv_starting_power"
+    title("API v2: PV surplus")
+    check(await wait_value(ha, use, "off"), "use PV surplus: off")
+    check(await setv(ha, use, "on") == 200, "use PV surplus on")
+    check((await sim_state(s, port))["fup"] is True, "charger: fup true")
+    check(await ha.value(use) == "on", "shown at once")
+    check(await setv(ha, use, "off") == 200, "use PV surplus off")
+    check((await sim_state(s, port))["fup"] is False, "charger: fup false")
+    check(await num(ha, start) == 1400, "starting power: 1400 W")
+    check(await setv(ha, start, 2300) == 200, "starting power 2300 W")
+    check((await sim_state(s, port))["fst"] == 2300, "charger: fst 2300")
+    check(await num(ha, start) == 2300, "shown at once")
+    check(await setv(ha, start, -5) != 200, "negative power refused")
+    await setv(ha, start, 1400)
 
 
 async def v2_phase_switching(ha, s):

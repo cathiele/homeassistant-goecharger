@@ -61,6 +61,9 @@
             "absolute_max_current": {
                 "name": "Absoluter max. Strom"
             },
+            "pv_starting_power": {
+                "name": "Eco: PV-Überschuss für den Ladestart"
+            },
             "eco_max_price": {
                 "name": "Eco: Höchstpreis"
             },
@@ -304,6 +307,9 @@
             }
         },
         "switch": {
+            "use_pv_surplus": {
+                "name": "Eco: PV-Überschuss nutzen"
+            },
             "allow_charging": {
                 "name": "Laden erlaubt"
             }
