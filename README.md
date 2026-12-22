@@ -26,6 +26,7 @@ Monitor and control a [go-eCharger](https://go-e.com) wallbox from Home Assistan
 - With the API v2: switch between 1 and 3 phases
 - With the API v2: force charging on or off
 - With the API v2: see why the charger charges or not
+- With the API v2: charging mode default, eco or next trip
 - Several chargers, each as its own device
 - Correction factor for older chargers that measure the voltage and energy 5–10 % too low
 - Diagnostics download for bug reports
@@ -97,6 +98,7 @@ The go-eCharger has two local HTTP APIs. Enable the one you use in the go-e app 
 | Phase switching | – | select `phase_mode` |
 | Force charging | – | select `force_state` |
 | Charging reason | – | sensor `charging_reason` |
+| Charging mode | – | select `charging_mode` |
 
 Change the API: Settings → Devices & services → go-eCharger → ⋮ → **Reconfigure** → API of the charger.
 
@@ -144,6 +146,7 @@ Each charger is a device with these entities. `<name>` is the name of the charge
 | `select.goecharger_<name>_cable_lock_mode` | Cable lock mode (configuration): `unlock_car_first` (locked while a car is connected), `automatic` (unlock when charging is finished), `locked` (always locked). |
 | `select.goecharger_<name>_force_state` | Force charging: `neutral` (the charger logic decides: schedule, eco mode, PV surplus), `off`, `on`. The switch "Allow charging" sets `off` or `neutral`. API v2 only. |
 | `select.goecharger_<name>_phase_mode` | Phase switching: `auto` (the charger switches, e.g. with PV surplus), `one` (1 phase), `three` (3 phases). Only chargers with phase switching (hardware v3 and newer), API v2 only. The charger pauses charging briefly when it switches. |
+| `select.goecharger_<name>_charging_mode` | Charging mode as in the go-e app: `default` (charge at once), `eco` (charge when the electricity price is low or with PV surplus), `next_trip` (charge the energy for the next trip in time; set the trip in the go-e app). API v2 only. |
 | `button.goecharger_<name>_restart` | Restarts the charger (configuration). It is unavailable for a few seconds. API v2 only. |
 
 ### Sensors

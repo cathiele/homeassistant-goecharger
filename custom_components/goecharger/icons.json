@@ -29,6 +29,14 @@
                     "three": "mdi:numeric-3-circle-outline"
                 }
             },
+            "charging_mode": {
+                "default": "mdi:ev-station",
+                "state": {
+                    "default": "mdi:flash",
+                    "eco": "mdi:leaf",
+                    "next_trip": "mdi:car-clock"
+                }
+            },
             "force_state": {
                 "default": "mdi:ev-station",
                 "state": {

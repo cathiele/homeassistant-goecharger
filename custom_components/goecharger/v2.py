@@ -1,6 +1,6 @@
 """Values that only the API v2 reports."""
 
-from aiogoecharger import ChargerStatus, ForceState, PhaseMode
+from aiogoecharger import ChargerStatus, ForceState, LogicMode, PhaseMode
 
 
 def model_name(status: ChargerStatus | None) -> str:
@@ -21,6 +21,11 @@ FORCE_STATES = {
     "neutral": ForceState.NEUTRAL,
     "off": ForceState.OFF,
     "on": ForceState.ON,
+}
+CHARGING_MODES = {
+    "default": LogicMode.DEFAULT,
+    "eco": LogicMode.ECO,
+    "next_trip": LogicMode.NEXT_TRIP,
 }
 
 # modelStatus: why the charger charges or not
@@ -80,4 +85,5 @@ def v2_values(status: ChargerStatus) -> dict:
         "phase_mode": _option(PHASE_MODES, status.phase_mode),
         "force_state": _option(FORCE_STATES, status.force_state),
         "charging_reason": CHARGING_REASONS.get(status.charging_reason),
+        "charging_mode": _option(CHARGING_MODES, status.logic_mode),
     }

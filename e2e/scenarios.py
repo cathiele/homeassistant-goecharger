@@ -158,6 +158,7 @@ V2_ENTITIES = {
     "phase_mode": "select.{p}_phase_mode",
     "force_state": "select.{p}_force_state",
     "charging_reason": "sensor.{p}_charging_reason",
+    "charging_mode": "select.{p}_charging_mode",
 }
 
 
@@ -182,6 +183,7 @@ async def v2_features(ha, s):
     await setv(ha, f"number.{APIV2['p']}_max_current", 6)
     await v2_force_charging(ha, s)
     await v2_charging_reason(ha, s)
+    await v2_charging_mode(ha, s)
     await v2_phase_switching(ha, s)
     await v2_model_restart(ha, s)
 
@@ -218,6 +220,19 @@ async def v2_charging_reason(ha, s):
     check(await wait_value(ha, reason, "fallback_default"), "switch on: reason default")
     state = await ha.state(reason)
     check(len(state["attributes"]["options"]) == 40, "40 reasons")
+
+
+async def v2_charging_mode(ha, s):
+    port, p = APIV2["port"], APIV2["p"]
+    mode = f"select.{p}_charging_mode"
+    title("API v2: charging mode")
+    check(await wait_value(ha, mode, "default"), "charging mode: default")
+    for option, value in (("eco", 4), ("next_trip", 5), ("default", 3)):
+        check(await setv(ha, mode, option) == 200, f"charging mode {option}")
+        check((await sim_state(s, port))["lmo"] == value, f"charger: lmo {value}")
+        check(await ha.value(mode) == option, "shown at once")
+    check(await setv(ha, mode, "turbo") != 200, "unknown option refused")
+    check(await wait_value(ha, f"sensor.{p}_car_status", "charging"), "still charging")
 
 
 async def v2_phase_switching(ha, s):

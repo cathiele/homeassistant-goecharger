@@ -89,6 +89,14 @@
                     "three": "3-phasig"
                 }
             },
+            "charging_mode": {
+                "name": "Lademodus",
+                "state": {
+                    "default": "Standard (sofort laden)",
+                    "eco": "Eco (tiefer Preis, PV-Überschuss)",
+                    "next_trip": "Nächste Fahrt"
+                }
+            },
             "force_state": {
                 "name": "Laden erzwingen",
                 "state": {

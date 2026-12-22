@@ -89,6 +89,14 @@
                     "three": "3 phases"
                 }
             },
+            "charging_mode": {
+                "name": "Charging mode",
+                "state": {
+                    "default": "Default (charge at once)",
+                    "eco": "Eco (low price, PV surplus)",
+                    "next_trip": "Next trip"
+                }
+            },
             "force_state": {
                 "name": "Force charging",
                 "state": {
