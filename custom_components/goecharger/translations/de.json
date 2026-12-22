@@ -80,6 +80,14 @@
                     "manual": "Manuell",
                     "kwh_based": "Stoppen, wenn das Ladelimit erreicht ist"
                 }
+            },
+            "phase_mode": {
+                "name": "Phasenumschaltung",
+                "state": {
+                    "auto": "Automatisch",
+                    "one": "1-phasig",
+                    "three": "3-phasig"
+                }
             }
         },
         "sensor": {

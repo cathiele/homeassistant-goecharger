@@ -22,6 +22,7 @@ from .const import (
     EXISTING_ENTRY_API_VERSION,
 )
 from .status import UNKNOWN, to_sensor_values
+from .v2 import v2_values
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -219,6 +220,8 @@ class GoeChargerCoordinator(DataUpdateCoordinator):
                 translation_placeholders={"charger_name": self.charger_name},
             )
         self.charger_status = charger_status
+        if self.api.api_version is ApiVersion.V2:
+            status.update(v2_values(charger_status))
         if self.config_entry is not None:
             # The API answers (again)
             ir.async_delete_issue(

@@ -23,6 +23,7 @@ Monitor and control a [go-eCharger](https://go-e.com) wallbox from Home Assistan
 - Allow or stop charging with a switch
 - Change max current, absolute max current, charge limit, stop mode and cable lock mode on the dashboard or in automations
 - With the API v2: restart the charger
+- With the API v2: switch between 1 and 3 phases
 - Several chargers, each as its own device
 - Correction factor for older chargers that measure the voltage and energy 5–10 % too low
 - Diagnostics download for bug reports
@@ -36,7 +37,7 @@ On newer firmware the local APIs can be disabled: enable the **local HTTP API** 
 
 Tested with real data of hardware v3 / firmware 60.6 (see [tests/fixtures](tests/fixtures/README.md)). Recordings of other models are welcome, see [Opening an issue](#opening-an-issue).
 
-Not supported (yet): features that only exist in the API v2 (e.g. switching between 1 and 3 phases), the go-e cloud.
+Not supported (yet): the go-e cloud.
 
 ## Installation
 
@@ -91,6 +92,7 @@ The go-eCharger has two local HTTP APIs. Enable the one you use in the go-e app 
 | Allow charging | `alw` (allowed or not) | force state `frc`: off, or neutral (the charger decides, e.g. with its schedule or eco mode) |
 | Device model | "HOME" | e.g. "go-eCharger V4 11 kW" |
 | Restart | – | button `restart` |
+| Phase switching | – | select `phase_mode` |
 
 Change the API: Settings → Devices & services → go-eCharger → ⋮ → **Reconfigure** → API of the charger.
 
@@ -136,6 +138,7 @@ Each charger is a device with these entities. `<name>` is the name of the charge
 | `number.goecharger_<name>_charge_limit` | Charge limit in kWh (0.1 kWh steps), `0` = no limit. See [Charge limit](#charge-limit). |
 | `select.goecharger_<name>_stop_mode` | Stop mode: `manual` or `kwh_based` (stop when the charge limit is reached). API v1 only. |
 | `select.goecharger_<name>_cable_lock_mode` | Cable lock mode (configuration): `unlock_car_first` (locked while a car is connected), `automatic` (unlock when charging is finished), `locked` (always locked). |
+| `select.goecharger_<name>_phase_mode` | Phase switching: `auto` (the charger switches, e.g. with PV surplus), `one` (1 phase), `three` (3 phases). Only chargers with phase switching (hardware v3 and newer), API v2 only. The charger pauses charging briefly when it switches. |
 | `button.goecharger_<name>_restart` | Restarts the charger (configuration). It is unavailable for a few seconds. API v2 only. |
 
 ### Sensors
@@ -212,7 +215,7 @@ The examples use a charger named `wallbox`.
 
 ### Charge with solar surplus
 
-Adjusts the max current every minute to the power that is available: what is fed into the grid (`sensor.grid_export_power` in W, replace it with your sensor) plus what the car is charging with. 690 W per ampere is for 3-phase charging at 230 V; use 230 for 1-phase.
+Adjusts the max current every minute to the power that is available: what is fed into the grid (`sensor.grid_export_power` in W, replace it with your sensor) plus what the car is charging with. 690 W per ampere is for 3-phase charging at 230 V; use 230 for 1-phase. With the API v2, set **Phase switching** to `one` to charge with less surplus (from 1.4 kW instead of 4.1 kW).
 
 ```yaml
 automation:

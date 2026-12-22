@@ -155,6 +155,7 @@ async def remove(ha, charger):
 # Entities of the API v2, per feature
 V2_ENTITIES = {
     "restart": "button.{p}_restart",
+    "phase_mode": "select.{p}_phase_mode",
 }
 
 
@@ -177,7 +178,32 @@ async def v2_features(ha, s):
     """Only with the API v2."""
     await sim(s, APIV2["port"], plug=1, phases=3, psm=0)
     await setv(ha, f"number.{APIV2['p']}_max_current", 6)
+    await v2_phase_switching(ha, s)
     await v2_model_restart(ha, s)
+
+
+async def v2_phase_switching(ha, s):
+    port, p = APIV2["port"], APIV2["p"]
+    phase = f"select.{p}_phase_mode"
+    title("API v2: phase switching")
+    check(await ha.value(phase) == "auto", "phase switching: automatic")
+    check(await setv(ha, phase, "one") == 200, "1 phase")
+    st = await sim_state(s, port)
+    check(st["psm"] == 1 and st["active_phases"] == 1, f"charger: psm {st['psm']}, {st['active_phases']} phase")
+    check(await ha.value(phase) == "one", "shown at once")
+    check(await wait_num(ha, f"sensor.{p}_i_l2", 0), "L2 without current")
+    check(await num(ha, f"sensor.{p}_i_l1") == 6, "L1 6 A")
+    check(near(await num(ha, f"sensor.{p}_p_all"), 230 * 6 * 0.95 / 1000, 0.02), "power of 1 phase")
+    check(await setv(ha, phase, "three") == 200, "3 phases")
+    check((await sim_state(s, port))["psm"] == 2, "charger: psm 2")
+    check(await wait_num(ha, f"sensor.{p}_i_l2", 6), "L2 6 A")
+    check(near(await num(ha, f"sensor.{p}_p_all"), 3 * 230 * 6 * 0.95 / 1000, 0.05), "power of 3 phases")
+    await sim(s, port, phases=1)
+    check(await wait_num(ha, f"sensor.{p}_i_l2", 6, 15), "forced 3 phases: car on 1 phase ignored")
+    check(await setv(ha, phase, "auto") == 200, "automatic")
+    check(await wait_num(ha, f"sensor.{p}_i_l2", 0), "automatic: follows the charger (1 phase)")
+    await sim(s, port, phases=3)
+    check(await wait_num(ha, f"sensor.{p}_i_l2", 6), "automatic: 3 phases")
 
 
 async def v2_model_restart(ha, s):

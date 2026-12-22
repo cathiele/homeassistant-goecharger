@@ -20,6 +20,14 @@
                     "manual": "mdi:hand-back-right-outline",
                     "kwh_based": "mdi:battery-charging-high"
                 }
+            },
+            "phase_mode": {
+                "default": "mdi:sine-wave",
+                "state": {
+                    "auto": "mdi:sine-wave",
+                    "one": "mdi:numeric-1-circle-outline",
+                    "three": "mdi:numeric-3-circle-outline"
+                }
             }
         },
         "sensor": {

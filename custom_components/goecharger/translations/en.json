@@ -80,6 +80,14 @@
                     "manual": "Manual",
                     "kwh_based": "Stop when the charge limit is reached"
                 }
+            },
+            "phase_mode": {
+                "name": "Phase switching",
+                "state": {
+                    "auto": "Automatic",
+                    "one": "1 phase",
+                    "three": "3 phases"
+                }
             }
         },
         "sensor": {
