@@ -169,6 +169,28 @@ _diagnosticSensors = {
     'timezone_dst_offset',
 }
 
+# Rarely needed details: not enabled for new chargers, can be enabled on
+# the device page. Entities that already exist keep their state.
+# Firmware and serial number are also shown in the device info.
+_disabledByDefaultSensors = {
+    'pre_contactor_l1',
+    'pre_contactor_l2',
+    'pre_contactor_l3',
+    'post_contactor_l1',
+    'post_contactor_l2',
+    'post_contactor_l3',
+    'charger_temp0',
+    'charger_temp1',
+    'charger_temp2',
+    'charger_temp3',
+    'firmware',
+    'serial_number',
+    'wifi_ssid',
+    'wifi_enabled',
+    'timezone_offset',
+    'timezone_dst_offset',
+}
+
 _sensors = [
     'car_status',
     'charger_max_current',
@@ -313,6 +335,8 @@ class GoeChargerSensor(GoeChargerEntity, SensorEntity):
         self.correctionFactor = correctionFactor
         if attribute in _diagnosticSensors:
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
+        if attribute in _disabledByDefaultSensors:
+            self._attr_entity_registry_enabled_default = False
 
 
 

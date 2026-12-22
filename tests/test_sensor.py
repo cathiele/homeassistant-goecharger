@@ -34,6 +34,7 @@ from .const import (
 )
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 @pytest.mark.parametrize("charger_fixture", [FIXTURE_CHARGING])
 @pytest.mark.parametrize(
     ("key", "state_class"),
@@ -77,6 +78,7 @@ async def _setup(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 @pytest.mark.parametrize("charger_fixture", [FIXTURE_CHARGING])
 @pytest.mark.parametrize(
     ("key", "device_class", "unit", "value"),

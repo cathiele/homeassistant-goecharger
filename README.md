@@ -138,6 +138,8 @@ Each charger is a device with these entities. `<name>` is the name of the charge
 
 Diagnostic sensors (shown under "Diagnostic" on the device page): phases before and after the contactor (`pre_contactor_l1` … `post_contactor_l3`), temperatures of the single sensors (`charger_temp0` … `charger_temp3`), `adapter`, `wifi`, `wifi_enabled`, `wifi_ssid`, `firmware`, `serial_number`, `timezone_offset`, `timezone_dst_offset`.
 
+For new chargers, the phases before and after the contactor, the single temperatures, `firmware`, `serial_number`, `wifi_ssid`, `wifi_enabled` and the time zone offsets are disabled; enable them on the device page if needed (firmware and serial number are also shown in the device info).
+
 While a charger is not reachable, its entities are `unavailable`.
 
 ## Actions

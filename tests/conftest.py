@@ -3,7 +3,7 @@
 from collections.abc import Generator
 import json
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, PropertyMock, patch
 
 import pytest
 
@@ -46,3 +46,14 @@ def mock_charger(charger_fixture: str) -> Generator[MagicMock]:
 
     with patch("goecharger.goecharger.requests.get", side_effect=fake_get) as mock:
         yield mock
+
+
+@pytest.fixture
+def entity_registry_enabled_by_default() -> Generator[None]:
+    """Enable all entities, also those disabled by default (as in HA core)."""
+    with patch(
+        "homeassistant.helpers.entity.Entity.entity_registry_enabled_default",
+        new_callable=PropertyMock,
+        return_value=True,
+    ):
+        yield
