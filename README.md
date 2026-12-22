@@ -24,6 +24,7 @@ Monitor and control a [go-eCharger](https://go-e.com) wallbox from Home Assistan
 - Change max current, absolute max current, charge limit, stop mode and cable lock mode on the dashboard or in automations
 - With the API v2: restart the charger
 - With the API v2: switch between 1 and 3 phases
+- With the API v2: force charging on or off
 - Several chargers, each as its own device
 - Correction factor for older chargers that measure the voltage and energy 5–10 % too low
 - Diagnostics download for bug reports
@@ -93,6 +94,7 @@ The go-eCharger has two local HTTP APIs. Enable the one you use in the go-e app 
 | Device model | "HOME" | e.g. "go-eCharger V4 11 kW" |
 | Restart | – | button `restart` |
 | Phase switching | – | select `phase_mode` |
+| Force charging | – | select `force_state` |
 
 Change the API: Settings → Devices & services → go-eCharger → ⋮ → **Reconfigure** → API of the charger.
 
@@ -138,6 +140,7 @@ Each charger is a device with these entities. `<name>` is the name of the charge
 | `number.goecharger_<name>_charge_limit` | Charge limit in kWh (0.1 kWh steps), `0` = no limit. See [Charge limit](#charge-limit). |
 | `select.goecharger_<name>_stop_mode` | Stop mode: `manual` or `kwh_based` (stop when the charge limit is reached). API v1 only. |
 | `select.goecharger_<name>_cable_lock_mode` | Cable lock mode (configuration): `unlock_car_first` (locked while a car is connected), `automatic` (unlock when charging is finished), `locked` (always locked). |
+| `select.goecharger_<name>_force_state` | Force charging: `neutral` (the charger logic decides: schedule, eco mode, PV surplus), `off`, `on`. The switch "Allow charging" sets `off` or `neutral`. API v2 only. |
 | `select.goecharger_<name>_phase_mode` | Phase switching: `auto` (the charger switches, e.g. with PV surplus), `one` (1 phase), `three` (3 phases). Only chargers with phase switching (hardware v3 and newer), API v2 only. The charger pauses charging briefly when it switches. |
 | `button.goecharger_<name>_restart` | Restarts the charger (configuration). It is unavailable for a few seconds. API v2 only. |
 
