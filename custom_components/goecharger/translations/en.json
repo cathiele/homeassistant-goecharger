@@ -281,6 +281,16 @@
             "session_energy_other": {
                 "name": "Session energy, other source"
             },
+            "cable_lock_status": {
+                "name": "Cable lock",
+                "state": {
+                    "unlocked": "Unlocked",
+                    "unlock_failed": "Unlocking failed",
+                    "locked": "Locked",
+                    "lock_failed": "Locking failed",
+                    "unlocked_power_outage": "Unlocked (power outage)"
+                }
+            },
             "charging_reason": {
                 "name": "Charging reason",
                 "state": {

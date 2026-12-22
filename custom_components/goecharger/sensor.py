@@ -23,7 +23,7 @@ from homeassistant.components.sensor import (
 
 from .const import CONF_CHARGERS, DOMAIN, CONF_NAME, CONF_CORRECTION_FACTOR
 from .entity import GoeChargerEntity, async_remove_unsupported
-from .v2 import CHARGING_REASONS
+from .v2 import CABLE_LOCK_STATES, CHARGING_REASONS
 from .status import (
     ACCESS_CONTROL,
     ADAPTER,
@@ -143,6 +143,7 @@ _sensorStateClass = {
 
 _sensorDeviceClass = {
     'charging_reason': SensorDeviceClass.ENUM,
+    'cable_lock_status': SensorDeviceClass.ENUM,
     'car_status': SensorDeviceClass.ENUM,
     'charger_err': SensorDeviceClass.ENUM,
     'charger_access': SensorDeviceClass.ENUM,
@@ -189,6 +190,7 @@ _sensorDeviceClass = {
 # Possible states of the ENUM sensors, plus the value for an unknown code.
 _sensorOptions = {
     'charging_reason': list(CHARGING_REASONS.values()),
+    'cable_lock_status': list(CABLE_LOCK_STATES),
     'car_status': [*CAR_STATUS.values(), UNKNOWN],
     'charger_err': [*CHARGER_ERROR.values(), UNKNOWN_ERROR],
     'charger_access': [*ACCESS_CONTROL.values(), UNKNOWN],
@@ -298,7 +300,8 @@ _sensors = [
 
 # Only with the API v2 (added to the status by the coordinator)
 _v2Sensors = ['charging_reason', 'allowed_current', 'charging_duration', 'power_average',
-              'session_energy_solar', 'session_energy_grid', 'session_energy_battery', 'session_energy_other']
+              'session_energy_solar', 'session_energy_grid', 'session_energy_battery', 'session_energy_other',
+              'cable_lock_status']
 
 
 def _create_sensors_for_charger(chargerName, coordinator, correctionFactor):

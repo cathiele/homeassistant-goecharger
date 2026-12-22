@@ -119,6 +119,16 @@
             "charging_reason": {
                 "default": "mdi:help-circle-outline"
             },
+            "cable_lock_status": {
+                "default": "mdi:lock-question",
+                "state": {
+                    "unlocked": "mdi:lock-open-variant",
+                    "unlock_failed": "mdi:lock-alert",
+                    "locked": "mdi:lock",
+                    "lock_failed": "mdi:lock-alert",
+                    "unlocked_power_outage": "mdi:lock-open-alert"
+                }
+            },
             "allowed_current": {
                 "default": "mdi:current-ac"
             },

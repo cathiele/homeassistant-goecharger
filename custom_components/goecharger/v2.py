@@ -1,6 +1,12 @@
 """Values that only the API v2 reports."""
 
-from aiogoecharger import ChargerStatus, ForceState, LogicMode, PhaseMode
+from aiogoecharger import (
+    CableUnlockStatus,
+    ChargerStatus,
+    ForceState,
+    LogicMode,
+    PhaseMode,
+)
 
 
 def model_name(status: ChargerStatus | None) -> str:
@@ -21,6 +27,14 @@ FORCE_STATES = {
     "neutral": ForceState.NEUTRAL,
     "off": ForceState.OFF,
     "on": ForceState.ON,
+}
+# State of the cable lock; "unknown" is shown as unknown (no option)
+CABLE_LOCK_STATES = {
+    "unlocked": CableUnlockStatus.UNLOCKED,
+    "unlock_failed": CableUnlockStatus.UNLOCK_FAILED,
+    "locked": CableUnlockStatus.LOCKED,
+    "lock_failed": CableUnlockStatus.LOCK_FAILED,
+    "unlocked_power_outage": CableUnlockStatus.UNLOCKED_POWER_OUTAGE,
 }
 CHARGING_MODES = {
     "default": LogicMode.DEFAULT,
@@ -96,4 +110,5 @@ def v2_values(status: ChargerStatus) -> dict:
         "session_energy_grid": status.session_energy_grid,
         "session_energy_battery": status.session_energy_battery,
         "session_energy_other": status.session_energy_other,
+        "cable_lock_status": _option(CABLE_LOCK_STATES, status.cable_unlock_status),
     }

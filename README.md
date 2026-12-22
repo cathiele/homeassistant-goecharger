@@ -30,6 +30,7 @@ Monitor and control a [go-eCharger](https://go-e.com) wallbox from Home Assistan
 - With the API v2: charge with PV surplus in eco mode, from a set surplus
 - With the API v2: allowed current, charging duration and average power
 - With the API v2: energy of the session by source (PV, grid, battery, other)
+- With the API v2: state of the cable lock
 - Several chargers, each as its own device
 - Correction factor for older chargers that measure the voltage and energy 5–10 % too low
 - Diagnostics download for bug reports
@@ -106,6 +107,7 @@ The go-eCharger has two local HTTP APIs. Enable the one you use in the go-e app 
 | Eco: PV surplus | – | switch `use_pv_surplus`, number `pv_starting_power` |
 | Charging details | – | sensors `allowed_current`, `charging_duration`, `power_average` |
 | Energy by source | – | sensors `session_energy_solar`, `_grid`, `_battery`, `_other` |
+| Cable lock state | – | sensor `cable_lock_status` |
 
 Change the API: Settings → Devices & services → go-eCharger → ⋮ → **Reconfigure** → API of the charger.
 
@@ -186,6 +188,7 @@ Each charger is a device with these entities. `<name>` is the name of the charge
 | `charging_duration` | Duration of the current charging, or of the last one. API v2 only. | s |
 | `power_average` | Charging power averaged over 30 seconds. API v2 only. | W |
 | `session_energy_solar`, `session_energy_grid`, `session_energy_battery`, `session_energy_other` | Energy of the session by source. Only split with PV data (go-e Controller or a supported inverter); otherwise everything is `other`. API v2, firmware 60 and newer. | kWh |
+| `cable_lock_status` | State of the cable lock: `unlocked`, `locked`, `unlock_failed`, `lock_failed`, `unlocked_power_outage`. API v2 only. | |
 | `charging_reason` | Why the charger charges or not, e.g. `pv_surplus`, `force_state_off`, `energy_limit` (charge limit reached), `scheduler`. API v2 only. | |
 
 Diagnostic sensors (shown under "Diagnostic" on the device page): phases before and after the contactor (`pre_contactor_l1` … `post_contactor_l3`), temperatures of the single sensors (`charger_temp0` … `charger_temp3`), `adapter`, `wifi`, `wifi_enabled`, `wifi_ssid`, `firmware`, `serial_number`, `timezone_offset`, `timezone_dst_offset`.

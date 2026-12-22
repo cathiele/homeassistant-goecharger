@@ -169,6 +169,7 @@ V2_ENTITIES = {
     "session_energy_grid": "sensor.{p}_session_energy_grid",
     "session_energy_battery": "sensor.{p}_session_energy_battery",
     "session_energy_other": "sensor.{p}_session_energy_other",
+    "cable_lock_status": "sensor.{p}_cable_lock_status",
 }
 
 
@@ -198,6 +199,7 @@ async def v2_features(ha, s):
     await v2_pv_surplus(ha, s)
     await v2_charging_details(ha, s)
     await v2_energy_by_source(ha, s)
+    await v2_cable_lock_status(ha, s)
     await v2_phase_switching(ha, s)
     await v2_model_restart(ha, s)
 
@@ -315,6 +317,18 @@ async def v2_energy_by_source(ha, s):
         check(await num(ha, f"sensor.{p}_session_energy_{source}") == 0, f"{source}: 0 kWh")
     state = await ha.state(f"sensor.{p}_session_energy_other")
     check(state["attributes"].get("state_class") == "total_increasing", "state class total increasing")
+
+
+async def v2_cable_lock_status(ha, s):
+    port, p = APIV2["port"], APIV2["p"]
+    lock = f"sensor.{p}_cable_lock_status"
+    title("API v2: state of the cable lock")
+    check(await wait_value(ha, lock, "locked"), "car connected: locked")
+    await sim(s, port, plug=0)
+    check(await wait_value(ha, lock, "unlocked"), "car unplugged: unlocked")
+    await sim(s, port, plug=1)
+    check(await wait_value(ha, lock, "locked"), "car plugged in: locked")
+    check(await wait_value(ha, f"sensor.{p}_car_status", "charging"), "charging again")
 
 
 async def v2_phase_switching(ha, s):

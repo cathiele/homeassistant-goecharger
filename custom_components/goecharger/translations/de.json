@@ -281,6 +281,16 @@
             "session_energy_other": {
                 "name": "Energie der Ladung, andere Quelle"
             },
+            "cable_lock_status": {
+                "name": "Kabelverriegelung",
+                "state": {
+                    "unlocked": "Entriegelt",
+                    "unlock_failed": "Entriegeln fehlgeschlagen",
+                    "locked": "Verriegelt",
+                    "lock_failed": "Verriegeln fehlgeschlagen",
+                    "unlocked_power_outage": "Entriegelt (Stromausfall)"
+                }
+            },
             "charging_reason": {
                 "name": "Ladegrund",
                 "state": {
