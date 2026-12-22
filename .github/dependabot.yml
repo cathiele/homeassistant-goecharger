@@ -1,0 +1,17 @@
+# Dependabot opens a pull request when a GitHub Action used in the
+# workflows has a new version. Python packages are updated by hand:
+# requirements_test_min.txt keeps the lowest supported Home Assistant on
+# purpose, and aiogoecharger must change in manifest.json and the test
+# requirements together (Dependabot does not read manifest.json).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # One pull request for all actions
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore"
