@@ -1,6 +1,8 @@
 """Platform for go-eCharger sensor integration."""
 import logging
 from homeassistant.const import (
+    SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+    UnitOfFrequency,
     PERCENTAGE,
     UnitOfElectricCurrent,
     UnitOfElectricPotential,
@@ -85,6 +87,8 @@ _sensorUnits = {
     'session_energy_grid': {'unit': UnitOfEnergy.KILO_WATT_HOUR},
     'session_energy_battery': {'unit': UnitOfEnergy.KILO_WATT_HOUR},
     'session_energy_other': {'unit': UnitOfEnergy.KILO_WATT_HOUR},
+    'wifi_signal': {'unit': SIGNAL_STRENGTH_DECIBELS_MILLIWATT},
+    'grid_frequency': {'unit': UnitOfFrequency.HERTZ},
 }
 
 # Decimals shown in the UI (the state keeps all decimals). Voltages and
@@ -103,6 +107,7 @@ _sensorDisplayPrecision = {
     'allowed_current': 0,
     'charging_duration': 0,
     'power_average': 0,
+    'grid_frequency': 2,
 }
 
 _sensorStateClass = {
@@ -139,6 +144,8 @@ _sensorStateClass = {
     'session_energy_grid': SensorStateClass.TOTAL_INCREASING,
     'session_energy_battery': SensorStateClass.TOTAL_INCREASING,
     'session_energy_other': SensorStateClass.TOTAL_INCREASING,
+    'wifi_signal': SensorStateClass.MEASUREMENT,
+    'grid_frequency': SensorStateClass.MEASUREMENT,
 }
 
 _sensorDeviceClass = {
@@ -185,6 +192,8 @@ _sensorDeviceClass = {
     'session_energy_grid': SensorDeviceClass.ENERGY,
     'session_energy_battery': SensorDeviceClass.ENERGY,
     'session_energy_other': SensorDeviceClass.ENERGY,
+    'wifi_signal': SensorDeviceClass.SIGNAL_STRENGTH,
+    'grid_frequency': SensorDeviceClass.FREQUENCY,
 }
 
 # Possible states of the ENUM sensors, plus the value for an unknown code.
@@ -219,6 +228,8 @@ _diagnosticSensors = {
     'wifi_enabled',
     'timezone_offset',
     'timezone_dst_offset',
+    'wifi_signal',
+    'grid_frequency',
 }
 
 # Rarely needed details: not enabled for new chargers, can be enabled on
@@ -241,6 +252,8 @@ _disabledByDefaultSensors = {
     'wifi_enabled',
     'timezone_offset',
     'timezone_dst_offset',
+    'wifi_signal',
+    'grid_frequency',
 }
 
 _sensors = [
@@ -301,7 +314,7 @@ _sensors = [
 # Only with the API v2 (added to the status by the coordinator)
 _v2Sensors = ['charging_reason', 'allowed_current', 'charging_duration', 'power_average',
               'session_energy_solar', 'session_energy_grid', 'session_energy_battery', 'session_energy_other',
-              'cable_lock_status']
+              'cable_lock_status', 'wifi_signal', 'grid_frequency']
 
 
 def _create_sensors_for_charger(chargerName, coordinator, correctionFactor):

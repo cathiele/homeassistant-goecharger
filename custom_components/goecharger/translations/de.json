@@ -291,6 +291,12 @@
                     "unlocked_power_outage": "Entriegelt (Stromausfall)"
                 }
             },
+            "wifi_signal": {
+                "name": "WLAN-Signal"
+            },
+            "grid_frequency": {
+                "name": "Netzfrequenz"
+            },
             "charging_reason": {
                 "name": "Ladegrund",
                 "state": {

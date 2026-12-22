@@ -31,6 +31,7 @@ Monitor and control a [go-eCharger](https://go-e.com) wallbox from Home Assistan
 - With the API v2: allowed current, charging duration and average power
 - With the API v2: energy of the session by source (PV, grid, battery, other)
 - With the API v2: state of the cable lock
+- With the API v2: Wi-Fi signal and grid frequency (diagnostic)
 - Several chargers, each as its own device
 - Correction factor for older chargers that measure the voltage and energy 5–10 % too low
 - Diagnostics download for bug reports
@@ -108,6 +109,7 @@ The go-eCharger has two local HTTP APIs. Enable the one you use in the go-e app 
 | Charging details | – | sensors `allowed_current`, `charging_duration`, `power_average` |
 | Energy by source | – | sensors `session_energy_solar`, `_grid`, `_battery`, `_other` |
 | Cable lock state | – | sensor `cable_lock_status` |
+| Wi-Fi signal, grid frequency | – | diagnostic sensors `wifi_signal`, `grid_frequency` |
 
 Change the API: Settings → Devices & services → go-eCharger → ⋮ → **Reconfigure** → API of the charger.
 
@@ -191,9 +193,9 @@ Each charger is a device with these entities. `<name>` is the name of the charge
 | `cable_lock_status` | State of the cable lock: `unlocked`, `locked`, `unlock_failed`, `lock_failed`, `unlocked_power_outage`. API v2 only. | |
 | `charging_reason` | Why the charger charges or not, e.g. `pv_surplus`, `force_state_off`, `energy_limit` (charge limit reached), `scheduler`. API v2 only. | |
 
-Diagnostic sensors (shown under "Diagnostic" on the device page): phases before and after the contactor (`pre_contactor_l1` … `post_contactor_l3`), temperatures of the single sensors (`charger_temp0` … `charger_temp3`), `adapter`, `wifi`, `wifi_enabled`, `wifi_ssid`, `firmware`, `serial_number`, `timezone_offset`, `timezone_dst_offset`.
+Diagnostic sensors (shown under "Diagnostic" on the device page): phases before and after the contactor (`pre_contactor_l1` … `post_contactor_l3`), temperatures of the single sensors (`charger_temp0` … `charger_temp3`), `adapter`, `wifi`, `wifi_enabled`, `wifi_ssid`, `firmware`, `serial_number`, `timezone_offset`, `timezone_dst_offset`; with the API v2 also `wifi_signal` (dBm) and `grid_frequency` (Hz).
 
-For new chargers, the phases before and after the contactor, the single temperatures, `firmware`, `serial_number`, `wifi_ssid`, `wifi_enabled` and the time zone offsets are disabled; enable them on the device page if needed (firmware and serial number are also shown in the device info).
+For new chargers, the phases before and after the contactor, the single temperatures, `firmware`, `serial_number`, `wifi_ssid`, `wifi_enabled`, the time zone offsets, `wifi_signal` and `grid_frequency` are disabled; enable them on the device page if needed (firmware and serial number are also shown in the device info).
 
 While a charger is not reachable, its entities are `unavailable`.
 

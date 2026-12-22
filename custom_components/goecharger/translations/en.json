@@ -291,6 +291,12 @@
                     "unlocked_power_outage": "Unlocked (power outage)"
                 }
             },
+            "wifi_signal": {
+                "name": "Wi-Fi signal"
+            },
+            "grid_frequency": {
+                "name": "Grid frequency"
+            },
             "charging_reason": {
                 "name": "Charging reason",
                 "state": {

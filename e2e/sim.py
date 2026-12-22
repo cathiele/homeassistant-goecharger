@@ -176,6 +176,7 @@ class Charger:
             # No PV data: the energy of the session is "other"
             whs=0, whg=0, whb=0, who=self.wh,
             cus=3 if self.plugged else 1,  # locked while a car is connected
+            rssi=-55, fhz=50.01,
             acu=self.current() if self.charging() else None, tpa=sum(powers), rbt=round(self.uptime_ms),
             cdi=({"type": 0, "value": round(self.uptime_ms - self.charging_ms)} if self.charging()
                  else {"type": 1, "value": round(self.charging_ms)}),

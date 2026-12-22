@@ -170,6 +170,8 @@ V2_ENTITIES = {
     "session_energy_battery": "sensor.{p}_session_energy_battery",
     "session_energy_other": "sensor.{p}_session_energy_other",
     "cable_lock_status": "sensor.{p}_cable_lock_status",
+    "wifi_signal": "sensor.{p}_wifi_signal",
+    "grid_frequency": "sensor.{p}_grid_frequency",
 }
 
 
@@ -200,6 +202,7 @@ async def v2_features(ha, s):
     await v2_charging_details(ha, s)
     await v2_energy_by_source(ha, s)
     await v2_cable_lock_status(ha, s)
+    await v2_wifi_signal_grid_frequency(ha, s)
     await v2_phase_switching(ha, s)
     await v2_model_restart(ha, s)
 
@@ -329,6 +332,15 @@ async def v2_cable_lock_status(ha, s):
     await sim(s, port, plug=1)
     check(await wait_value(ha, lock, "locked"), "car plugged in: locked")
     check(await wait_value(ha, f"sensor.{p}_car_status", "charging"), "charging again")
+
+
+async def v2_wifi_signal_grid_frequency(ha, s):
+    p = APIV2["p"]
+    title("API v2: Wi-Fi signal and grid frequency (diagnostic, disabled)")
+    for key in ("wifi_signal", "grid_frequency"):
+        entry_ = await ha.registry(f"sensor.{p}_{key}")
+        check(entry_ is not None and entry_.get("disabled_by") == "integration"
+              and entry_.get("entity_category") == "diagnostic", f"{key}: diagnostic, disabled")
 
 
 async def v2_phase_switching(ha, s):

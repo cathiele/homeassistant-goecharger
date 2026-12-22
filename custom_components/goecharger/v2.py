@@ -111,4 +111,6 @@ def v2_values(status: ChargerStatus) -> dict:
         "session_energy_battery": status.session_energy_battery,
         "session_energy_other": status.session_energy_other,
         "cable_lock_status": _option(CABLE_LOCK_STATES, status.cable_unlock_status),
+        "wifi_signal": status.rssi,
+        "grid_frequency": status.grid_frequency,
     }
