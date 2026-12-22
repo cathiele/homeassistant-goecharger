@@ -17,7 +17,7 @@ async def test_state(hass: HomeAssistant, chargers) -> None:  # noqa: F811
     state = hass.states.get(ENTITY_ID)
     assert state.state == "force_state_on"
     assert state.attributes["options"] == list(CHARGING_REASONS.values())
-    assert len(CHARGING_REASONS) == 34
+    assert len(CHARGING_REASONS) == 40
 
 
 async def test_new_reason(hass: HomeAssistant, chargers) -> None:  # noqa: F811
@@ -28,6 +28,14 @@ async def test_new_reason(hass: HomeAssistant, chargers) -> None:  # noqa: F811
     await hass.config_entries.async_entries()[0].runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert hass.states.get(ENTITY_ID).state == "energy_limit"
+
+
+async def test_reason_of_firmware_60_4(hass: HomeAssistant, chargers) -> None:  # noqa: F811
+    """Reasons added with firmware 60.4 are known."""
+    _, v2_status = chargers
+    v2_status["modelStatus"] = 38
+    await _add(hass, "new", V2_HOST, "auto")
+    assert hass.states.get(ENTITY_ID).state == "undervoltage_control"
 
 
 async def test_unknown_reason(hass: HomeAssistant, chargers) -> None:  # noqa: F811

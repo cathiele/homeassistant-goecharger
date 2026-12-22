@@ -60,6 +60,13 @@ CHARGING_REASONS = {
     33: "discharging_pv_battery",
     34: "grid_monitoring",
     35: "ocpp_fallback",
+    # Firmware 60.4 and newer (apikeys_Firmware_60.4_sorted.md)
+    36: "floor_detected",
+    37: "ocpp_inoperable",
+    38: "undervoltage_control",
+    39: "zero_setpoint",
+    40: "initializing",
+    41: "failsafe_limit",
 }
 
 

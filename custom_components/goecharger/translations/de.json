@@ -282,7 +282,13 @@
                     "unbalanced_load": "Lädt nicht: Schieflast",
                     "discharging_pv_battery": "Lädt: aus PV-Batterie",
                     "grid_monitoring": "Lädt nicht: Netzüberwachung",
-                    "ocpp_fallback": "Lädt nicht: OCPP-Rückfall"
+                    "ocpp_fallback": "Lädt nicht: OCPP-Rückfall",
+                    "floor_detected": "Lädt nicht: Boden erkannt",
+                    "ocpp_inoperable": "Lädt nicht: OCPP nicht betriebsbereit",
+                    "undervoltage_control": "Lädt nicht: Unterspannungsregelung",
+                    "zero_setpoint": "Lädt nicht: Sollwert ist null",
+                    "initializing": "Lädt nicht: startet",
+                    "failsafe_limit": "Lädt nicht: Sicherheitslimit"
                 }
             }
         },

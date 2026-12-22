@@ -282,7 +282,13 @@
                     "unbalanced_load": "Not charging: unbalanced load",
                     "discharging_pv_battery": "Charging: from the PV battery",
                     "grid_monitoring": "Not charging: grid monitoring",
-                    "ocpp_fallback": "Not charging: OCPP fallback"
+                    "ocpp_fallback": "Not charging: OCPP fallback",
+                    "floor_detected": "Not charging: floor detected",
+                    "ocpp_inoperable": "Not charging: OCPP inoperable",
+                    "undervoltage_control": "Not charging: undervoltage control",
+                    "zero_setpoint": "Not charging: setpoint is zero",
+                    "initializing": "Not charging: starting up",
+                    "failsafe_limit": "Not charging: failsafe limit"
                 }
             }
         },

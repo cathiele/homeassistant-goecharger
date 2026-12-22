@@ -217,7 +217,7 @@ async def v2_charging_reason(ha, s):
     await setv(ha, f"switch.{p}_allow_charging", "on")
     check(await wait_value(ha, reason, "fallback_default"), "switch on: reason default")
     state = await ha.state(reason)
-    check(len(state["attributes"]["options"]) == 34, "34 reasons")
+    check(len(state["attributes"]["options"]) == 40, "40 reasons")
 
 
 async def v2_phase_switching(ha, s):
