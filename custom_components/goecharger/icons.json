@@ -1,6 +1,9 @@
 {
     "entity": {
         "number": {
+            "eco_max_price": {
+                "default": "mdi:currency-eur"
+            },
             "charge_limit": {
                 "default": "mdi:battery-charging-high"
             }

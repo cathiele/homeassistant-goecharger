@@ -86,4 +86,5 @@ def v2_values(status: ChargerStatus) -> dict:
         "force_state": _option(FORCE_STATES, status.force_state),
         "charging_reason": CHARGING_REASONS.get(status.charging_reason),
         "charging_mode": _option(CHARGING_MODES, status.logic_mode),
+        "eco_max_price": status.eco_max_price,
     }

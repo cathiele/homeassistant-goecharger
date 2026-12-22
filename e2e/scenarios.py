@@ -159,6 +159,7 @@ V2_ENTITIES = {
     "force_state": "select.{p}_force_state",
     "charging_reason": "sensor.{p}_charging_reason",
     "charging_mode": "select.{p}_charging_mode",
+    "eco_max_price": "number.{p}_eco_max_price",
 }
 
 
@@ -184,6 +185,7 @@ async def v2_features(ha, s):
     await v2_force_charging(ha, s)
     await v2_charging_reason(ha, s)
     await v2_charging_mode(ha, s)
+    await v2_eco_max_price(ha, s)
     await v2_phase_switching(ha, s)
     await v2_model_restart(ha, s)
 
@@ -233,6 +235,20 @@ async def v2_charging_mode(ha, s):
         check(await ha.value(mode) == option, "shown at once")
     check(await setv(ha, mode, "turbo") != 200, "unknown option refused")
     check(await wait_value(ha, f"sensor.{p}_car_status", "charging"), "still charging")
+
+
+async def v2_eco_max_price(ha, s):
+    port, p = APIV2["port"], APIV2["p"]
+    price = f"number.{p}_eco_max_price"
+    title("API v2: highest price of the eco mode")
+    check(await wait_num(ha, price, 3), "eco price: 3 ct/kWh")
+    for value in (12.5, -1.5):
+        check(await setv(ha, price, value) == 200, f"eco price {value}")
+        check((await sim_state(s, port))["awp"] == value, f"charger: awp {value}")
+        check(await num(ha, price) == value, "shown at once")
+    check(await setv(ha, price, 500) != 200, "500 ct/kWh refused")
+    check((await sim_state(s, port))["awp"] == -1.5, "charger: unchanged")
+    await setv(ha, price, 3)
 
 
 async def v2_phase_switching(ha, s):

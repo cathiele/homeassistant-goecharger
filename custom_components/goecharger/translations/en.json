@@ -61,6 +61,9 @@
             "absolute_max_current": {
                 "name": "Absolute max current"
             },
+            "eco_max_price": {
+                "name": "Eco: highest price"
+            },
             "charge_limit": {
                 "name": "Charge limit"
             }
