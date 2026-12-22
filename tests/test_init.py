@@ -8,6 +8,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.goecharger.const import DOMAIN
 
+from .conftest import load_status
 from .const import (
     CHARGER_NAME,
     FIXTURE_CHARGING,
@@ -78,6 +79,13 @@ async def test_charging_single_phase(hass: HomeAssistant, mock_charger) -> None:
     assert _state(hass, "sensor", "p_all") == "1.31"
     assert _state(hass, "sensor", "post_contactor_l1") == "on"
     assert _state(hass, "sensor", "post_contactor_l2") == "off"
+    # goecharger 0.2.0 keeps the decimals that firmware 60.x sends
+    assert _state(hass, "sensor", "u_l1") == "234.36"
+    assert _state(hass, "sensor", "u_n") == "2.79"
+    assert _state(hass, "sensor", "lf_l1") == "94.921"
+    # and reports missing temperatures as unknown instead of 0 °C
+    assert _state(hass, "sensor", "charger_temp") == "unknown"
+    assert _state(hass, "sensor", "charger_temp0") == "unknown"
 
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default")
@@ -92,3 +100,20 @@ async def test_charging_three_phases(hass: HomeAssistant, mock_charger) -> None:
     assert _state(hass, "sensor", "p_all") == "6.71"
     assert _state(hass, "sensor", "post_contactor_l2") == "on"
     assert _state(hass, "sensor", "post_contactor_l3") == "on"
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+@pytest.mark.parametrize("charger_fixture", [FIXTURE_CHARGING])
+async def test_temperature_sensor_null(hass: HomeAssistant, mock_charger) -> None:
+    """A temperature sensor that sends null is unknown, the others still work (#60)."""
+    status = load_status(FIXTURE_CHARGING) | {"tma": [30.5, None, 31.0, None]}
+    mock_charger.side_effect = None
+    mock_charger.return_value.json.return_value = status
+    entry = await _setup(hass)
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert _state(hass, "sensor", "charger_temp") == "30"
+    assert _state(hass, "sensor", "charger_temp0") == "30.5"
+    assert _state(hass, "sensor", "charger_temp1") == "unknown"
+    assert _state(hass, "sensor", "charger_temp2") == "31.0"
+    assert _state(hass, "sensor", "i_l1") == "5.8"

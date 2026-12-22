@@ -237,6 +237,7 @@ The status of each charger is read every 20 seconds (see Poll interval under [Co
 - Only the local HTTP API v1 is used (see [Supported chargers](#supported-chargers)).
 - The charger does not report whether it is an 11 kW or a 22 kW model: set the highest current yourself (see [Configuration](#configuration)).
 - Hardware v2 with firmware 042: the max current set by the integration may not be shown by the charger ([#84](https://github.com/cathiele/homeassistant-goecharger/issues/84)).
+- Chargers with firmware 60.x (hardware v3 and v4) send no temperature via the API v1: the temperature sensors are unknown.
 - The charge limit set by the integration may not be shown in the go-e app ([#78](https://github.com/cathiele/homeassistant-goecharger/issues/78)).
 
 ## Troubleshooting and reporting issues
