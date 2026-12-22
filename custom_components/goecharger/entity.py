@@ -55,4 +55,6 @@ class GoeChargerEntity(CoordinatorEntity):
                     "error": str(err),
                 },
             ) from err
-        await self.coordinator.async_request_refresh()
+        # Read the status right away (not debounced): a second setting
+        # changed within 10 seconds is shown at once, not 10 seconds later.
+        await self.coordinator.async_refresh()
