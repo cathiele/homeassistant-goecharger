@@ -193,3 +193,39 @@ async def test_diagnostics_download(
 
     assert result["status"]["car_status"] == "Charger ready, no vehicle"
     assert result["fixture"]["_meta"]["firmware"] == "60.6"
+
+
+async def test_diagnostics_entry_not_loaded(
+    hass: HomeAssistant, hass_client, mock_charger
+) -> None:
+    """Diagnostics of a charger that could not be set up (e.g. offline at start).
+
+    Home Assistant offers the download also for such an entry: it shows
+    the state of the entry and the error.
+    """
+    assert await async_setup_component(hass, "diagnostics", {})
+    mock_charger.side_effect = requests.exceptions.ConnectionError(
+        f"HTTPConnectionPool(host='{CHARGER_HOST}', port=80)"
+    )
+    entry = MockConfigEntry(
+        domain=DOMAIN, title=CHARGER_NAME, data=MOCK_CONFIG_ENTRY_DATA
+    )
+    entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    with patch(
+        "custom_components.goecharger.diagnostics.requests.get",
+        side_effect=requests.exceptions.ConnectionError(
+            f"HTTPConnectionPool(host='{CHARGER_HOST}', port=80)"
+        ),
+    ):
+        result = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+
+    assert result["entry_state"] == "setup_retry"
+    assert result["coordinator"] is None
+    assert result["status"] == {}
+    assert result["fixture"] == {
+        "error": f"ConnectionError: HTTPConnectionPool(host='{REDACTED}', port=80)"
+    }
+    assert result["entry"]["host"] == REDACTED

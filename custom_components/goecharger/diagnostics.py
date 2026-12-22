@@ -75,17 +75,30 @@ async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> dict:
     """Return diagnostics for a config entry."""
-    coordinator = entry.runtime_data
+    # None if the charger is not set up, e.g. it could not be reached at
+    # the start: the diagnostics then show the state of the entry and the
+    # answer of the charger (or the error).
+    coordinator = getattr(entry, "runtime_data", None)
     host = entry.data[CONF_HOST]
     fixture = await hass.async_add_executor_job(_request_fixture, host)
     if "error" in fixture:
         fixture["error"] = _hide_host(fixture["error"], host)
+    if coordinator is None:
+        return {
+            "entry": async_redact_data(dict(entry.data), TO_REDACT),
+            "entry_state": entry.state.value,
+            "coordinator": None,
+            "status": {},
+            "last_writes": [],
+            "fixture": fixture,
+        }
     last_writes = [
         {**write, "result": _hide_host(write["result"], host)}
         for write in coordinator.api.writes
     ]
     return {
         "entry": async_redact_data(dict(entry.data), TO_REDACT),
+        "entry_state": entry.state.value,
         "coordinator": {
             "last_update_success": coordinator.last_update_success,
             "update_interval": str(coordinator.update_interval),
