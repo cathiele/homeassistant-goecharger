@@ -1,0 +1,57 @@
+name: End-to-end test
+
+# A real Home Assistant with this integration and two simulated chargers
+# (e2e/run.sh): config flow, repairs, settings with API v1 and v2,
+# diagnostics, a charger offline at the start.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    name: ${{ matrix.name }}
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: "E2E Home Assistant 2025.11 (minimum)"
+            python-version: "3.13"
+            requirements: "requirements_test_min.txt"
+          - name: "E2E Home Assistant latest"
+            python-version: "3.14"
+            requirements: "requirements_test.txt"
+    steps:
+      - uses: "actions/checkout@v7"
+      - uses: "actions/setup-python@v7"
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: "astral-sh/setup-uv@v7"
+        with:
+          enable-cache: true
+          cache-dependency-glob: ${{ matrix.requirements }}
+      - name: Install Home Assistant
+        run: |
+          # Home Assistant and the libraries from the test requirements, and
+          # the frontend (without it Home Assistant starts in recovery mode).
+          # uv instead of pip: much faster, packages cached between runs.
+          uv pip install --system -r ${{ matrix.requirements }}
+          constraints=$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')
+          uv pip install --system -r ${{ matrix.requirements }} \
+            "$(grep '^home-assistant-frontend==' "$constraints")" -c "$constraints"
+          python -c "from homeassistant.const import __version__; print('Home Assistant', __version__)"
+      - name: Run the end-to-end test
+        env:
+          WORK: ${{ runner.temp }}/e2e
+        run: |
+          mkdir -p "$WORK"
+          PY="$(which python)" e2e/run.sh
+      - name: Upload the log of Home Assistant
+        if: failure()
+        uses: "actions/upload-artifact@v5"
+        with:
+          name: ha-log-${{ matrix.python-version }}
+          path: ${{ runner.temp }}/e2e/*.log
