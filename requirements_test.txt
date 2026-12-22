@@ -1,4 +1,4 @@
 # Tests against the latest Home Assistant version (newest
 # pytest-homeassistant-custom-component that supports the Python version).
 pytest-homeassistant-custom-component
-goecharger==0.0.16
+goecharger==0.2.1

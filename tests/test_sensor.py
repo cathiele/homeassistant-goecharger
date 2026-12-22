@@ -65,7 +65,10 @@ async def test_state_class(
 
     state = hass.states.get(f"sensor.goecharger_{CHARGER_NAME}_{key}")
     assert state.attributes.get(ATTR_STATE_CLASS) == state_class
-    if state_class is SensorStateClass.MEASUREMENT:
+    if key == "charger_temp":
+        # Firmware 60.6 sends no temperature via API v1: unknown, not 0 °C
+        assert state.state == "unknown"
+    elif state_class is SensorStateClass.MEASUREMENT:
         float(state.state)
 
 
