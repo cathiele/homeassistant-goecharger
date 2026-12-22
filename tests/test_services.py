@@ -1,9 +1,7 @@
 """Tests for the go-eCharger services."""
 
-from unittest.mock import patch
-
+import aiohttp
 import pytest
-import requests
 
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
@@ -13,7 +11,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.goecharger.const import DOMAIN
 from custom_components.goecharger.coordinator import async_get_coordinators
 
-from .const import CHARGER_HOST, CHARGER_NAME, MOCK_CONFIG_ENTRY_DATA
+from .conftest import answer, load_status
+from .const import CHARGER_HOST, CHARGER_NAME, FIXTURE_IDLE, MOCK_CONFIG_ENTRY_DATA
 
 
 async def _setup(hass: HomeAssistant) -> None:
@@ -124,17 +123,29 @@ async def test_service_invalid_value(
     assert _payloads(mock_charger) == []
 
 
+async def test_service_value_rejected(hass: HomeAssistant, mock_charger) -> None:
+    """Test a setting the charger does not take is reported to the caller."""
+    await _setup(hass)
+    status = load_status(FIXTURE_IDLE)
+
+    def fake_get(url, *args, **kwargs):
+        # The charger answers with the status, but keeps the old value.
+        return answer(status)
+
+    mock_charger.side_effect = fake_get
+    with pytest.raises(HomeAssistantError, match="amx"):
+        await hass.services.async_call(
+            DOMAIN, "set_max_current",
+            {"charger_name": CHARGER_NAME, "max_current": 10}, blocking=True,
+        )
+
+
 async def test_service_charger_unreachable(hass: HomeAssistant, mock_charger) -> None:
     """Test a connection error is reported to the caller."""
     await _setup(hass)
 
-    with (
-        patch(
-            "goecharger.goecharger.requests.get",
-            side_effect=requests.exceptions.ConnectionError,
-        ),
-        pytest.raises(HomeAssistantError, match=f'"{CHARGER_NAME}"'),
-    ):
+    mock_charger.side_effect = aiohttp.ClientConnectionError
+    with pytest.raises(HomeAssistantError, match=f'"{CHARGER_NAME}"'):
         await hass.services.async_call(
             DOMAIN, "set_max_current",
             {"charger_name": CHARGER_NAME, "max_current": 10}, blocking=True,

@@ -1,10 +1,10 @@
 """Tests for the go-eCharger diagnostics."""
 
 import json
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
+import aiohttp
 import pytest
-import requests
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -20,7 +20,7 @@ from custom_components.goecharger.diagnostics import (
     async_get_config_entry_diagnostics,
 )
 
-from .conftest import FIXTURES, load_status
+from .conftest import FIXTURES, charger_error, load_status
 from .const import (
     CHARGER_HOST,
     CHARGER_NAME,
@@ -115,16 +115,11 @@ async def test_diagnostics_charger_unreachable(hass: HomeAssistant, mock_charger
     """Test diagnostics work while the charger cannot be reached."""
     entry = await _setup(hass)
 
-    with patch(
-        "custom_components.goecharger.diagnostics.requests.get",
-        side_effect=requests.exceptions.ConnectionError(
-            f"HTTPConnectionPool(host='{CHARGER_HOST}', port=80)"
-        ),
-    ):
-        result = await async_get_config_entry_diagnostics(hass, entry)
+    mock_charger.side_effect = aiohttp.ClientConnectionError("Connection refused")
+    result = await async_get_config_entry_diagnostics(hass, entry)
 
     assert result["fixture"] == {
-        "error": f"ConnectionError: HTTPConnectionPool(host='{REDACTED}', port=80)"
+        "error": f"GoeChargerConnectionError: Cannot connect to {REDACTED}: Connection refused"
     }
     assert result["status"]["car_status"] == "Charger ready, no vehicle"
 
@@ -145,10 +140,8 @@ async def test_diagnostics_last_writes(hass: HomeAssistant, mock_charger) -> Non
         blocking=True,
     )
 
-    mock_charger.side_effect = requests.exceptions.ConnectionError(
-        f"HTTPConnectionPool(host='{CHARGER_HOST}', port=80)"
-    )
-    with pytest.raises((HomeAssistantError, requests.exceptions.ConnectionError)):
+    mock_charger.side_effect = aiohttp.ClientConnectionError("Connection refused")
+    with pytest.raises(HomeAssistantError):
         await hass.services.async_call(
             DOMAIN, "set_charge_limit", {"charge_limit": 5}, blocking=True
         )
@@ -156,12 +149,12 @@ async def test_diagnostics_last_writes(hass: HomeAssistant, mock_charger) -> Non
     writes = (await async_get_config_entry_diagnostics(hass, entry))["last_writes"]
 
     assert [(write["call"], write["result"]) for write in writes] == [
-        ("setTmpMaxCurrent(10)", "ok"),
-        ("setCableLockMode(CableLockMode.LOCKED (2))", "ok"),
-        ("setAllowCharging(True)", "ok"),
+        ("async_set_current(10)", "ok"),
+        ("async_set_cable_lock_mode(CableLockMode.LOCKED (locked))", "ok"),
+        ("async_set_allow_charging(True)", "ok"),
         (
-            "setChargeLimit(5)",
-            f"ConnectionError: HTTPConnectionPool(host='{REDACTED}', port=80)",
+            "async_set_charge_limit(5)",
+            f"GoeChargerConnectionError: Cannot connect to {REDACTED}: Connection refused",
         ),
     ]
     assert all("time" in write for write in writes)
@@ -179,7 +172,7 @@ async def test_diagnostics_last_writes_limit(hass: HomeAssistant, mock_charger) 
     writes = (await async_get_config_entry_diagnostics(hass, entry))["last_writes"]
 
     assert len(writes) == MAX_RECORDED_WRITES
-    assert writes[-1]["call"] == f"setTmpMaxCurrent({6 + MAX_RECORDED_WRITES + 4})"
+    assert writes[-1]["call"] == f"async_set_current({6 + MAX_RECORDED_WRITES + 4})"
 
 
 async def test_diagnostics_download(
@@ -204,28 +197,18 @@ async def test_diagnostics_entry_not_loaded(
     the state of the entry and the error.
     """
     assert await async_setup_component(hass, "diagnostics", {})
-    mock_charger.side_effect = requests.exceptions.ConnectionError(
-        f"HTTPConnectionPool(host='{CHARGER_HOST}', port=80)"
-    )
     entry = MockConfigEntry(
         domain=DOMAIN, title=CHARGER_NAME, data=MOCK_CONFIG_ENTRY_DATA
     )
     entry.add_to_hass(hass)
-    assert not await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-
-    with patch(
-        "custom_components.goecharger.diagnostics.requests.get",
-        side_effect=requests.exceptions.ConnectionError(
-            f"HTTPConnectionPool(host='{CHARGER_HOST}', port=80)"
-        ),
-    ):
+    with charger_error(aiohttp.ClientConnectionError("Connection refused")):
+        assert not await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
         result = await get_diagnostics_for_config_entry(hass, hass_client, entry)
 
     assert result["entry_state"] == "setup_retry"
     assert result["coordinator"] is None
     assert result["status"] == {}
-    assert result["fixture"] == {
-        "error": f"ConnectionError: HTTPConnectionPool(host='{REDACTED}', port=80)"
-    }
+    assert "Connection refused" in result["fixture"]["error"]
+    assert CHARGER_HOST not in json.dumps(result)
     assert result["entry"]["host"] == REDACTED

@@ -84,13 +84,13 @@ class GoeChargerSwitch(GoeChargerEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs):
         """Turn the entity on."""
-        await self.hass.async_add_executor_job(self._goeCharger.setAllowCharging, True)
-        await self.coordinator.async_refresh()
+        # Writes the setting and refreshes the status
+        await self.async_write_setting("async_set_allow_charging", True)
 
     async def async_turn_off(self, **kwargs):
         """Turn the entity off."""
-        await self.hass.async_add_executor_job(self._goeCharger.setAllowCharging, False)
-        await self.coordinator.async_refresh()
+        # Writes the setting and refreshes the status
+        await self.async_write_setting("async_set_allow_charging", False)
 
     @property
     def unique_id(self):

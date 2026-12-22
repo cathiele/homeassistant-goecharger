@@ -2,7 +2,7 @@
 
 import asyncio
 
-import requests
+from aiogoecharger import CableLockMode, GoeChargerError
 import voluptuous as vol
 import ipaddress
 import logging
@@ -18,7 +18,6 @@ from homeassistant.helpers.discovery import async_load_platform
 from homeassistant.util import slugify
 
 from .const import DOMAIN, CONF_SERIAL, CONF_CHARGERS, CONF_CORRECTION_FACTOR, CONF_NAME, CHARGER_API
-from goecharger import GoeCharger
 
 from .coordinator import (
     DEFAULT_UPDATE_INTERVAL,
@@ -27,6 +26,8 @@ from .coordinator import (
     GoeChargerCoordinator,
     RecordingGoeCharger,
     async_get_coordinators,
+    async_get_sensor_values,
+    create_api,
     update_interval_from_seconds,
 )
 
@@ -81,7 +82,7 @@ async def async_setup_entry(hass, config: GoeChargerConfigEntry):
     _LOGGER.debug(repr(config.data))
 
     name = config.data[CONF_NAME]
-    charger = RecordingGoeCharger(config.data[CONF_HOST])
+    charger = RecordingGoeCharger(hass, config.data[CONF_HOST])
     coordinator = GoeChargerCoordinator(
         hass,
         config,
@@ -202,7 +203,7 @@ async def _async_set_up_yaml_chargers(hass, config, chargers, scan_interval):
         host = charger[0][CONF_HOST]
         _LOGGER.debug(f"charger: '{chargerName}' host: '{host}' ")
 
-        goeCharger = RecordingGoeCharger(host)
+        goeCharger = RecordingGoeCharger(hass, host)
         chargerApi[chargerName] = goeCharger
         coordinators[chargerName] = GoeChargerCoordinator(
             hass, None, chargerName, goeCharger, scan_interval
@@ -242,8 +243,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
 
         if host:
             if not serial:
-                goeCharger = GoeCharger(host)
-                status = await hass.async_add_executor_job(goeCharger.requestStatus)
+                status = await async_get_sensor_values(create_api(hass, host))
                 serial = status["serial_number"]
             chargers.append([{CONF_NAME: serial, CONF_HOST: host, CONF_CORRECTION_FACTOR: correctionFactor}])
         _LOGGER.debug(repr(chargers))
@@ -318,8 +318,8 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
         for chargerName, charger in targets.items():
             _LOGGER.debug(f"{method} for charger '{chargerName}' to {value}")
             try:
-                await hass.async_add_executor_job(getattr(charger, method), value)
-            except (requests.exceptions.RequestException, ValueError) as err:
+                await getattr(charger, method)(value)
+            except (GoeChargerError, ValueError) as err:
                 raise HomeAssistantError(
                     translation_domain=DOMAIN,
                     translation_key="update_failed",
@@ -340,7 +340,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
         )
         maxCurrent = min(max(maxCurrent, 6), 32)
         await async_set_on_chargers(
-            call.data.get(CHARGER_NAME_ATTR, ''), "setTmpMaxCurrent", maxCurrent
+            call.data.get(CHARGER_NAME_ATTR, ''), "async_set_current", maxCurrent
         )
 
     async def async_handle_set_absolute_max_current(call):
@@ -352,7 +352,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
         )
         absoluteMaxCurrent = min(max(absoluteMaxCurrent, 6), 32)
         await async_set_on_chargers(
-            call.data.get(CHARGER_NAME_ATTR, ''), "setAbsoluteMaxCurrent", absoluteMaxCurrent
+            call.data.get(CHARGER_NAME_ATTR, ''), "async_set_absolute_max_current", absoluteMaxCurrent
         )
 
     async def async_handle_set_cable_lock_mode(call):
@@ -360,13 +360,13 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
         cableLockMode = resolve_value(
             call.data.get(SET_CABLE_LOCK_MODE_ATTR, 0), SET_CABLE_LOCK_MODE_ATTR, _to_int
         )
-        cableLockModeEnum = GoeCharger.CableLockMode.UNLOCKCARFIRST
+        cableLockModeEnum = CableLockMode.UNLOCK_CAR_FIRST
         if cableLockMode == 1:
-            cableLockModeEnum = GoeCharger.CableLockMode.AUTOMATIC
+            cableLockModeEnum = CableLockMode.AUTOMATIC
         if cableLockMode >= 2:
-            cableLockModeEnum = GoeCharger.CableLockMode.LOCKED
+            cableLockModeEnum = CableLockMode.LOCKED
         await async_set_on_chargers(
-            call.data.get(CHARGER_NAME_ATTR, ''), "setCableLockMode", cableLockModeEnum
+            call.data.get(CHARGER_NAME_ATTR, ''), "async_set_cable_lock_mode", cableLockModeEnum
         )
 
     async def async_handle_set_charge_limit(call):
@@ -374,7 +374,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
         chargeLimit = resolve_value(call.data.get(CHARGE_LIMIT, 0.0), CHARGE_LIMIT, float)
         chargeLimit = max(chargeLimit, 0)
         await async_set_on_chargers(
-            call.data.get(CHARGER_NAME_ATTR, ''), "setChargeLimit", chargeLimit
+            call.data.get(CHARGER_NAME_ATTR, ''), "async_set_charge_limit", chargeLimit
         )
 
     hass.services.async_register(DOMAIN, "set_max_current", async_handle_set_max_current)

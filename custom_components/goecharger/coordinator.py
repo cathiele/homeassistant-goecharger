@@ -4,16 +4,16 @@ from collections import deque
 from datetime import timedelta
 import logging
 
-import requests
+from aiogoecharger import ApiVersion, GoeCharger, GoeChargerError
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from goecharger import GoeCharger
-
 from .const import DOMAIN
+from .status import UNKNOWN, to_sensor_values
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -24,32 +24,52 @@ DEFAULT_UPDATE_INTERVAL = timedelta(seconds=20)
 MAX_RECORDED_WRITES = 10
 
 
+def create_api(hass: HomeAssistant, host: str) -> GoeCharger:
+    """Return the client of the charger at host.
+
+    The local HTTP API v1 is used, as before; it uses the HTTP session of
+    Home Assistant.
+    """
+    return GoeCharger(
+        host, session=async_get_clientsession(hass), api_version=ApiVersion.V1
+    )
+
+
+async def async_get_sensor_values(api: GoeCharger) -> dict:
+    """Return the values of the sensors.
+
+    Raises GoeChargerError if the charger cannot be reached or does not
+    answer with a status.
+    """
+    return to_sensor_values(await api.async_get_status())
+
+
 class RecordingGoeCharger:
     """Library client that remembers the last settings written to the charger.
 
-    Every public setter of the library (setTmpMaxCurrent, setAllowCharging,
+    Every setter of the library (async_set_current, async_set_allow_charging,
     ...) is passed through unchanged; time, call and result are kept for
     the diagnostics.
     """
 
-    def __init__(self, host: str) -> None:
+    def __init__(self, hass: HomeAssistant, host: str) -> None:
         """Initialize the client."""
-        self._api = GoeCharger(host)
+        self._api = create_api(hass, host)
         self.writes = deque(maxlen=MAX_RECORDED_WRITES)
 
     def __getattr__(self, name):
         """Return the library attribute, recording calls of setters."""
         attr = getattr(self._api, name)
-        if not (name.startswith("set") and callable(attr)):
+        if not (name.startswith("async_set") and callable(attr)):
             return attr
 
-        def recorded_setter(*args):
+        async def recorded_setter(*args):
             write = {
                 "time": dt_util.utcnow().isoformat(),
                 "call": f"{name}({', '.join(_format_arg(arg) for arg in args)})",
             }
             try:
-                result = attr(*args)
+                result = await attr(*args)
             except Exception as err:
                 write["result"] = f"{type(err).__name__}: {err}"
                 self.writes.append(write)
@@ -103,8 +123,8 @@ class GoeChargerCoordinator(DataUpdateCoordinator):
     async def _async_update_data(self) -> dict:
         """Fetch the status from the charger."""
         try:
-            status = await self.hass.async_add_executor_job(self.api.requestStatus)
-        except (requests.exceptions.RequestException, ValueError) as err:
+            status = await async_get_sensor_values(self.api)
+        except GoeChargerError as err:
             raise UpdateFailed(
                 translation_domain=DOMAIN,
                 translation_key="communication_error",
@@ -114,9 +134,8 @@ class GoeChargerCoordinator(DataUpdateCoordinator):
                 },
             ) from err
 
-        # The library returns an empty status ("unknown") when the charger
-        # cannot be reached.
-        if status.get("car_status", "unknown") == "unknown":
+        # An answer without the state of the car is not the status of a charger.
+        if status["car_status"] == UNKNOWN:
             raise UpdateFailed(
                 translation_domain=DOMAIN,
                 translation_key="no_status",

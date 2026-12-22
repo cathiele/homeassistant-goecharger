@@ -4,6 +4,7 @@ from collections.abc import Generator
 import json
 from pathlib import Path
 from unittest.mock import MagicMock, PropertyMock, patch
+from urllib.parse import unquote
 
 import pytest
 
@@ -29,22 +30,88 @@ def charger_fixture() -> str:
     return FIXTURE_IDLE
 
 
+class FakeResponse:
+    """Answer of the charger: the JSON of response.json()."""
+
+    def __init__(self, response) -> None:
+        """Initialize the answer."""
+        self._response = response
+        self.status = 200
+
+    async def text(self) -> str:
+        """Return the body."""
+        if self._response is None:
+            return "<html>not JSON</html>"
+        return json.dumps(self._response.json())
+
+    async def __aenter__(self):
+        """Enter the context."""
+        return self
+
+    async def __aexit__(self, *args) -> None:
+        """Leave the context."""
+
+
+class FakeSession:
+    """HTTP session that passes every request to mock(url)."""
+
+    def __init__(self, mock: MagicMock) -> None:
+        """Initialize the session."""
+        self._mock = mock
+
+    async def get(self, url, *args, **kwargs) -> FakeResponse:
+        """Send GET url.
+
+        A ValueError of mock is an answer that is not JSON.
+        """
+        try:
+            return FakeResponse(self._mock(str(url)))
+        except ValueError:
+            return FakeResponse(None)
+
+
+def apply_payload(status: dict, url: str) -> dict:
+    """Return the status after GET /mqtt?payload=<key>=<value>, as the charger does."""
+    if "/mqtt?payload=" in url:
+        key, _, value = unquote(url.split("/mqtt?payload=", 1)[1]).partition("=")
+        status[key] = value
+    return status
+
+
+def answer(status: dict) -> MagicMock:
+    """Return an answer of the charger with the status."""
+    response = MagicMock()
+    response.json.return_value = status
+    return response
+
+
+def charger_error(error):
+    """Return a patch for new connections that fail with error."""
+    return patch(
+        "custom_components.goecharger.coordinator.async_get_clientsession",
+        return_value=FakeSession(MagicMock(side_effect=error)),
+    )
+
+
 @pytest.fixture
 def mock_charger(charger_fixture: str) -> Generator[MagicMock]:
     """Simulate a charger at CHARGER_HOST answering with a recorded status.
 
-    Only the HTTP layer is replaced: the goecharger library parses the
-    recorded response exactly as it would a real one.
+    Only the HTTP layer is replaced: aiogoecharger parses the recorded
+    response exactly as it would a real one. mock(url) is called for every
+    request; a setting (GET /mqtt?payload=...) changes the status.
     """
     status = load_status(charger_fixture)
 
     def fake_get(url, *args, **kwargs):
         assert url.startswith(f"http://{CHARGER_HOST}/"), url
-        response = MagicMock()
-        response.json.return_value = status
-        return response
+        return answer(apply_payload(status, url))
 
-    with patch("goecharger.goecharger.requests.get", side_effect=fake_get) as mock:
+    mock = MagicMock(side_effect=fake_get)
+    with patch(
+        "custom_components.goecharger.coordinator.async_get_clientsession",
+        return_value=FakeSession(mock),
+    ):
         yield mock
 
 

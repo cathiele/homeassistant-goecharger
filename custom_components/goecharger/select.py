@@ -9,27 +9,28 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import slugify
 
-from goecharger import GoeCharger
+from aiogoecharger import CableLockMode, StopMode
 
 from .const import CONF_CHARGERS, CONF_NAME, DOMAIN
 from .coordinator import GoeChargerConfigEntry, GoeChargerCoordinator
 from .entity import GoeChargerEntity
+from .status import CABLE_LOCK_MODE, STOP_MODE
 
 # One write at a time per platform: the charger handles one request at a time.
 PARALLEL_UPDATES = 1
 
 # Option of the select -> value of the charger (ust)
 CABLE_LOCK_MODES = {
-    "unlock_car_first": GoeCharger.CableLockMode.UNLOCKCARFIRST,
-    "automatic": GoeCharger.CableLockMode.AUTOMATIC,
-    "locked": GoeCharger.CableLockMode.LOCKED,
+    "unlock_car_first": CableLockMode.UNLOCK_CAR_FIRST,
+    "automatic": CableLockMode.AUTOMATIC,
+    "locked": CableLockMode.LOCKED,
 }
 
 # Option of the select -> value of the charger (stp): stop charging manually
 # or when the charge limit is reached.
 STOP_MODES = {
-    "manual": False,
-    "kwh_based": True,
+    "manual": StopMode.MANUAL,
+    "kwh_based": StopMode.KWH,
 }
 
 
@@ -50,9 +51,9 @@ SELECTS = (
         key="cable_lock_mode",
         translation_key="cable_lock_mode",
         value_key="cable_lock_mode",
-        setter="setCableLockMode",
+        setter="async_set_cable_lock_mode",
         values=CABLE_LOCK_MODES,
-        states={option: mode.value for option, mode in CABLE_LOCK_MODES.items()},
+        states={option: CABLE_LOCK_MODE[mode] for option, mode in CABLE_LOCK_MODES.items()},
         options=list(CABLE_LOCK_MODES),
         entity_category=EntityCategory.CONFIG,
     ),
@@ -60,13 +61,10 @@ SELECTS = (
         key="stop_mode",
         translation_key="stop_mode",
         value_key="stop_mode",
-        setter="setAutoStop",
+        setter="async_set_stop_mode",
         values=STOP_MODES,
         # Texts of the stop mode sensor
-        states={
-            "manual": GoeCharger.GO_STOP_MODE["0"],
-            "kwh_based": GoeCharger.GO_STOP_MODE["2"],
-        },
+        states={option: STOP_MODE[mode] for option, mode in STOP_MODES.items()},
         options=list(STOP_MODES),
     ),
 )
