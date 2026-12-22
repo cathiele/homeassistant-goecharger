@@ -34,6 +34,7 @@ def _state(hass: HomeAssistant, platform: str, key: str) -> str:
     return state.state
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_setup_entry(hass: HomeAssistant, mock_charger) -> None:
     """Test a config entry loads and creates the sensors and the switch."""
     entry = await _setup(hass)
@@ -64,6 +65,7 @@ async def test_charger_states(
     assert _state(hass, "switch", "allow_charging") == allow_charging
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 @pytest.mark.parametrize("charger_fixture", [FIXTURE_CHARGING])
 async def test_charging_single_phase(hass: HomeAssistant, mock_charger) -> None:
     """Test measurements while charging on one phase at 6 A."""
@@ -78,6 +80,7 @@ async def test_charging_single_phase(hass: HomeAssistant, mock_charger) -> None:
     assert _state(hass, "sensor", "post_contactor_l2") == "off"
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 @pytest.mark.parametrize("charger_fixture", [FIXTURE_CHARGING_10A])
 async def test_charging_three_phases(hass: HomeAssistant, mock_charger) -> None:
     """Test measurements while charging on three phases at 10 A."""

@@ -12,6 +12,7 @@ from custom_components.goecharger.const import DOMAIN
 from .const import CHARGER_NAME, MOCK_CONFIG_ENTRY_DATA
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 @pytest.mark.parametrize(
     ("entity_id", "category"),
     [
@@ -30,7 +31,7 @@ from .const import CHARGER_NAME, MOCK_CONFIG_ENTRY_DATA
 async def test_entity_category(
     hass: HomeAssistant, mock_charger, entity_id: str, category
 ) -> None:
-    """Test technical details are diagnostic entities, still enabled."""
+    """Test technical details are diagnostic entities."""
     entry = MockConfigEntry(
         domain=DOMAIN, title=CHARGER_NAME, data=MOCK_CONFIG_ENTRY_DATA
     )
@@ -40,8 +41,59 @@ async def test_entity_category(
 
     entity = er.async_get(hass).async_get(entity_id)
     assert entity.entity_category == category
-    assert entity.disabled_by is None
     assert hass.states.get(entity_id) is not None
+
+
+async def _setup(hass: HomeAssistant) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN, title=CHARGER_NAME, data=MOCK_CONFIG_ENTRY_DATA
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+DISABLED = [
+    "pre_contactor_l1", "pre_contactor_l2", "pre_contactor_l3",
+    "post_contactor_l1", "post_contactor_l2", "post_contactor_l3",
+    "charger_temp0", "charger_temp1", "charger_temp2", "charger_temp3",
+    "firmware", "serial_number", "wifi_ssid", "wifi_enabled",
+    "timezone_offset", "timezone_dst_offset",
+]
+
+
+async def test_disabled_by_default(hass: HomeAssistant, mock_charger) -> None:
+    """Test rarely needed details are not enabled for a new charger."""
+    await _setup(hass)
+    registry = er.async_get(hass)
+
+    for key in DISABLED:
+        entity_id = f"sensor.goecharger_{CHARGER_NAME}_{key}"
+        entity = registry.async_get(entity_id)
+        assert entity.disabled_by is er.RegistryEntryDisabler.INTEGRATION, key
+        assert hass.states.get(entity_id) is None, key
+
+    for key in ("car_status", "p_all", "energy_total", "adapter", "wifi"):
+        entity_id = f"sensor.goecharger_{CHARGER_NAME}_{key}"
+        assert registry.async_get(entity_id).disabled_by is None, key
+        assert hass.states.get(entity_id) is not None, key
+
+
+async def test_existing_entities_stay_enabled(hass: HomeAssistant, mock_charger) -> None:
+    """Test entities created before this change are not disabled."""
+    registry = er.async_get(hass)
+    for key in DISABLED:
+        registry.async_get_or_create(
+            "sensor", DOMAIN, f"{CHARGER_NAME}_{key}",
+            suggested_object_id=f"goecharger_{CHARGER_NAME}_{key}",
+        )
+
+    await _setup(hass)
+
+    for key in DISABLED:
+        entity_id = f"sensor.goecharger_{CHARGER_NAME}_{key}"
+        assert registry.async_get(entity_id).disabled_by is None, key
+        assert hass.states.get(entity_id) is not None, key
 
 
 async def test_entity_category_existing_installation(
