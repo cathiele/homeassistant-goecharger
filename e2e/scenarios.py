@@ -156,6 +156,7 @@ async def remove(ha, charger):
 V2_ENTITIES = {
     "restart": "button.{p}_restart",
     "phase_mode": "select.{p}_phase_mode",
+    "force_state": "select.{p}_force_state",
 }
 
 
@@ -178,8 +179,30 @@ async def v2_features(ha, s):
     """Only with the API v2."""
     await sim(s, APIV2["port"], plug=1, phases=3, psm=0)
     await setv(ha, f"number.{APIV2['p']}_max_current", 6)
+    await v2_force_charging(ha, s)
     await v2_phase_switching(ha, s)
     await v2_model_restart(ha, s)
+
+
+async def v2_force_charging(ha, s):
+    port, p = APIV2["port"], APIV2["p"]
+    force = f"select.{p}_force_state"
+    title("API v2: force charging")
+    check(await wait_value(ha, force, "neutral"), "force charging: neutral")
+    check(await setv(ha, force, "off") == 200, "force charging off")
+    check((await sim_state(s, port))["frc"] == 1, "charger: frc 1")
+    check(await ha.value(force) == "off", "shown at once")
+    check(await wait_num(ha, f"sensor.{p}_i_l1", 0), "not charging (no current)")
+    check(await ha.value(f"switch.{p}_allow_charging") == "off", "switch allow charging: off")
+    check(await setv(ha, force, "on") == 200, "force charging on")
+    check((await sim_state(s, port))["frc"] == 2, "charger: frc 2")
+    check(await wait_value(ha, f"sensor.{p}_car_status", "charging"), "charging")
+    check(await setv(ha, f"switch.{p}_allow_charging", "off") == 200, "switch off")
+    check(await wait_value(ha, force, "off"), "switch off -> force charging off")
+    check(await setv(ha, f"switch.{p}_allow_charging", "on") == 200, "switch on")
+    check(await wait_value(ha, force, "neutral"), "switch on -> force charging neutral")
+    check(await wait_value(ha, f"sensor.{p}_car_status", "charging"), "charging again")
+    check(await setv(ha, force, "maybe") != 200, "unknown option refused")
 
 
 async def v2_phase_switching(ha, s):

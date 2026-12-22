@@ -88,6 +88,14 @@
                     "one": "1-phasig",
                     "three": "3-phasig"
                 }
+            },
+            "force_state": {
+                "name": "Laden erzwingen",
+                "state": {
+                    "neutral": "Neutral (Ladelogik)",
+                    "off": "Aus",
+                    "on": "Ein"
+                }
             }
         },
         "sensor": {

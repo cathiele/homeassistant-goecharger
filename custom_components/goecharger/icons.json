@@ -28,6 +28,14 @@
                     "one": "mdi:numeric-1-circle-outline",
                     "three": "mdi:numeric-3-circle-outline"
                 }
+            },
+            "force_state": {
+                "default": "mdi:ev-station",
+                "state": {
+                    "neutral": "mdi:robot-outline",
+                    "off": "mdi:power-plug-off-outline",
+                    "on": "mdi:power-plug-outline"
+                }
             }
         },
         "sensor": {

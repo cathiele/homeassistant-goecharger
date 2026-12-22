@@ -15,7 +15,7 @@ from .const import CONF_CHARGERS, CONF_NAME, DOMAIN
 from .coordinator import GoeChargerConfigEntry, GoeChargerCoordinator
 from .entity import GoeChargerEntity, async_remove_unsupported
 from .status import CABLE_LOCK_MODE, STOP_MODE
-from .v2 import PHASE_MODES
+from .v2 import FORCE_STATES, PHASE_MODES
 
 # One write at a time per platform: the charger handles one request at a time.
 PARALLEL_UPDATES = 1
@@ -81,6 +81,16 @@ SELECTS = (
         values=PHASE_MODES,
         states={option: option for option in PHASE_MODES},
         options=list(PHASE_MODES),
+        v2_only=True,
+    ),
+    GoeChargerSelectDescription(
+        key="force_state",
+        translation_key="force_state",
+        value_key="force_state",
+        setter="async_set_force_state",
+        values=FORCE_STATES,
+        states={option: option for option in FORCE_STATES},
+        options=list(FORCE_STATES),
         v2_only=True,
     ),
 )

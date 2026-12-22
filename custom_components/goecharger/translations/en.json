@@ -88,6 +88,14 @@
                     "one": "1 phase",
                     "three": "3 phases"
                 }
+            },
+            "force_state": {
+                "name": "Force charging",
+                "state": {
+                    "neutral": "Neutral (charger logic)",
+                    "off": "Off",
+                    "on": "On"
+                }
             }
         },
         "sensor": {
