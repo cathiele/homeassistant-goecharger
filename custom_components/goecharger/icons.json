@@ -118,6 +118,12 @@
             },
             "charging_reason": {
                 "default": "mdi:help-circle-outline"
+            },
+            "allowed_current": {
+                "default": "mdi:current-ac"
+            },
+            "charging_duration": {
+                "default": "mdi:timer-outline"
             }
         },
         "switch": {

@@ -28,6 +28,7 @@ Monitor and control a [go-eCharger](https://go-e.com) wallbox from Home Assistan
 - With the API v2: see why the charger charges or not
 - With the API v2: charging mode default, eco or next trip, and the highest price for eco
 - With the API v2: charge with PV surplus in eco mode, from a set surplus
+- With the API v2: allowed current, charging duration and average power
 - Several chargers, each as its own device
 - Correction factor for older chargers that measure the voltage and energy 5–10 % too low
 - Diagnostics download for bug reports
@@ -102,6 +103,7 @@ The go-eCharger has two local HTTP APIs. Enable the one you use in the go-e app 
 | Charging mode | – | select `charging_mode` |
 | Eco: highest price | – | number `eco_max_price` |
 | Eco: PV surplus | – | switch `use_pv_surplus`, number `pv_starting_power` |
+| Charging details | – | sensors `allowed_current`, `charging_duration`, `power_average` |
 
 Change the API: Settings → Devices & services → go-eCharger → ⋮ → **Reconfigure** → API of the charger.
 
@@ -178,6 +180,9 @@ Each charger is a device with these entities. `<name>` is the name of the charge
 | `cable_lock_mode` | Cable lock mode setting: `0`, `1`, `2` (see the select) | |
 | `charger_access` | Access control: `free`, `rfid/app`, `cost based / automatic` | |
 | `unlocked_by_card` | Number of the RFID card used | |
+| `allowed_current` | Current the car may charge with now (after all limits). API v2 only. | A |
+| `charging_duration` | Duration of the current charging, or of the last one. API v2 only. | s |
+| `power_average` | Charging power averaged over 30 seconds. API v2 only. | W |
 | `charging_reason` | Why the charger charges or not, e.g. `pv_surplus`, `force_state_off`, `energy_limit` (charge limit reached), `scheduler`. API v2 only. | |
 
 Diagnostic sensors (shown under "Diagnostic" on the device page): phases before and after the contactor (`pre_contactor_l1` … `post_contactor_l3`), temperatures of the single sensors (`charger_temp0` … `charger_temp3`), `adapter`, `wifi`, `wifi_enabled`, `wifi_ssid`, `firmware`, `serial_number`, `timezone_offset`, `timezone_dst_offset`.

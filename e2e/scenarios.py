@@ -162,6 +162,9 @@ V2_ENTITIES = {
     "eco_max_price": "number.{p}_eco_max_price",
     "use_pv_surplus": "switch.{p}_use_pv_surplus",
     "pv_starting_power": "number.{p}_pv_starting_power",
+    "allowed_current": "sensor.{p}_allowed_current",
+    "charging_duration": "sensor.{p}_charging_duration",
+    "power_average": "sensor.{p}_power_average",
 }
 
 
@@ -189,6 +192,7 @@ async def v2_features(ha, s):
     await v2_charging_mode(ha, s)
     await v2_eco_max_price(ha, s)
     await v2_pv_surplus(ha, s)
+    await v2_charging_details(ha, s)
     await v2_phase_switching(ha, s)
     await v2_model_restart(ha, s)
 
@@ -270,6 +274,29 @@ async def v2_pv_surplus(ha, s):
     check(await num(ha, start) == 2300, "shown at once")
     check(await setv(ha, start, -5) != 200, "negative power refused")
     await setv(ha, start, 1400)
+
+
+async def v2_charging_details(ha, s):
+    p = APIV2["p"]
+    title("API v2: allowed current, charging duration, average power")
+    await refresh(ha, APIV2)
+    check(await num(ha, f"sensor.{p}_allowed_current") == 6, "allowed current 6 A")
+    check(near(await num(ha, f"sensor.{p}_power_average"), 3 * 230 * 6 * 0.95, 1),
+          "average power = power of 3 phases in W")
+    first = await num(ha, f"sensor.{p}_charging_duration")
+    await asyncio.sleep(1)
+    await refresh(ha, APIV2)
+    later = await num(ha, f"sensor.{p}_charging_duration")
+    check(first is not None and later > first, f"charging duration goes up ({first} -> {later})")
+    await setv(ha, f"switch.{p}_allow_charging", "off")
+    check(await wait_value(ha, f"sensor.{p}_allowed_current", "unknown"), "not charging: no allowed current")
+    check(await wait_num(ha, f"sensor.{p}_power_average", 0), "not charging: 0 W")
+    stopped = await num(ha, f"sensor.{p}_charging_duration")
+    await asyncio.sleep(1)
+    await refresh(ha, APIV2)
+    check(await num(ha, f"sensor.{p}_charging_duration") == stopped, "duration of the last charging kept")
+    await setv(ha, f"switch.{p}_allow_charging", "on")
+    check(await wait_value(ha, f"sensor.{p}_car_status", "charging"), "charging again")
 
 
 async def v2_phase_switching(ha, s):

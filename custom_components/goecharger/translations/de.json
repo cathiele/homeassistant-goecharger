@@ -260,6 +260,15 @@
             "timezone_dst_offset": {
                 "name": "Sommerzeit-Offset"
             },
+            "allowed_current": {
+                "name": "Erlaubter Strom"
+            },
+            "charging_duration": {
+                "name": "Ladedauer"
+            },
+            "power_average": {
+                "name": "Leistung (Mittel 30 s)"
+            },
             "charging_reason": {
                 "name": "Ladegrund",
                 "state": {

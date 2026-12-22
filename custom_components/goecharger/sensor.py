@@ -7,6 +7,7 @@ from homeassistant.const import (
     UnitOfEnergy,
     UnitOfPower,
     UnitOfTemperature,
+    UnitOfTime,
 )
 
 from homeassistant import core, config_entries
@@ -76,7 +77,10 @@ _sensorUnits = {
     'lf_l2': {'unit': PERCENT},
     'lf_l3': {'unit': PERCENT},
     'lf_n': {'unit': PERCENT},
-    'car_status': {'unit': None}
+    'car_status': {'unit': None},
+    'allowed_current': {'unit': AMPERE},
+    'charging_duration': {'unit': UnitOfTime.SECONDS},
+    'power_average': {'unit': UnitOfPower.WATT},
 }
 
 # Decimals shown in the UI (the state keeps all decimals). Voltages and
@@ -92,6 +96,9 @@ _sensorDisplayPrecision = {
     'charger_max_current': 0,
     'charger_absolute_max_current': 0,
     'cable_max_current': 0,
+    'allowed_current': 0,
+    'charging_duration': 0,
+    'power_average': 0,
 }
 
 _sensorStateClass = {
@@ -121,6 +128,8 @@ _sensorStateClass = {
     'lf_l2': SensorStateClass.MEASUREMENT,
     'lf_l3': SensorStateClass.MEASUREMENT,
     'lf_n': SensorStateClass.MEASUREMENT,
+    'allowed_current': SensorStateClass.MEASUREMENT,
+    'power_average': SensorStateClass.MEASUREMENT,
 }
 
 _sensorDeviceClass = {
@@ -159,6 +168,9 @@ _sensorDeviceClass = {
     'lf_l2': SensorDeviceClass.POWER_FACTOR,
     'lf_l3': SensorDeviceClass.POWER_FACTOR,
     'lf_n': SensorDeviceClass.POWER_FACTOR,
+    'allowed_current': SensorDeviceClass.CURRENT,
+    'charging_duration': SensorDeviceClass.DURATION,
+    'power_average': SensorDeviceClass.POWER,
 }
 
 # Possible states of the ENUM sensors, plus the value for an unknown code.
@@ -272,7 +284,7 @@ _sensors = [
 
 
 # Only with the API v2 (added to the status by the coordinator)
-_v2Sensors = ['charging_reason']
+_v2Sensors = ['charging_reason', 'allowed_current', 'charging_duration', 'power_average']
 
 
 def _create_sensors_for_charger(chargerName, coordinator, correctionFactor):

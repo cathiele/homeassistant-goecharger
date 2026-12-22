@@ -89,4 +89,7 @@ def v2_values(status: ChargerStatus) -> dict:
         "eco_max_price": status.eco_max_price,
         "use_pv_surplus": status.use_pv_surplus,
         "pv_starting_power": status.pv_starting_power,
+        "allowed_current": status.allowed_current,
+        "charging_duration": status.charging_duration,
+        "power_average": status.power_average,
     }

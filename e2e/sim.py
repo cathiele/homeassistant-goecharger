@@ -66,6 +66,9 @@ class Charger:
         self.requests = 0
         self.last = time.monotonic()
         self.writes: list[str] = []
+        self.uptime_ms = float(self.v2_base["rbt"])  # rbt
+        self.charging_ms = 0.0  # duration of the current or last charging
+        self.was_charging = False
 
     # --- physics ---
     def charging(self) -> bool:
@@ -90,6 +93,11 @@ class Charger:
         dt = (now - self.last) * SPEED
         self.last = now
         energy = sum(self.phase_powers()) * dt / 3600
+        self.uptime_ms += dt * 1000
+        if self.charging():
+            # A new charging starts from 0
+            self.charging_ms = (self.charging_ms if self.was_charging else 0) + dt * 1000
+        self.was_charging = self.charging()
         if self.limit_active and self.charging() and self.wh + energy >= self.limit_wh:
             energy = max(self.limit_wh - self.wh, 0)
             self.finished = True
@@ -165,6 +173,9 @@ class Charger:
             wh=self.wh, eto=self.eto, psm=self.psm, tma=[21.25, 16.5],
             modelStatus=self.reason(), pha=self.pha(), var=self.variant, lmo=self.lmo, awp=self.awp,
             fup=self.fup, fst=self.fst,
+            acu=self.current() if self.charging() else None, tpa=sum(powers), rbt=round(self.uptime_ms),
+            cdi=({"type": 0, "value": round(self.uptime_ms - self.charging_ms)} if self.charging()
+                 else {"type": 1, "value": round(self.charging_ms)}),
             sse=self.serial, mtp=f"go-eCharger/{self.serial}", fna="Simulated-Garage",
             data='{"url":"https://data.v3.go-e.io/data_ng?e=SIMTOKEN"}',
             ccw={"ssid": "SIM-SSID", "ip": "10.9.8.7"},
@@ -250,7 +261,7 @@ def make_app(c: Charger) -> web.Application:
             "plugged": c.plugged, "phases": c.phases, "amp": c.amp, "ama": c.ama, "frc": c.frc,
             "limit_wh": c.limit_wh, "limit_active": c.limit_active, "wh": round(c.wh, 1),
             "ust": c.ust, "variant": c.variant, "psm": c.psm, "lmo": c.lmo, "awp": c.awp, "fup": c.fup, "fst": c.fst, "restarts": c.restarts,
-            "active_phases": c.active_phases(), "current": c.current(), "power_w": round(sum(c.phase_powers()), 1),
+            "active_phases": c.active_phases(), "charging_s": round(c.charging_ms / 1000), "current": c.current(), "power_w": round(sum(c.phase_powers()), 1),
             "requests": c.requests, "writes": c.writes[-20:],
         })
 
