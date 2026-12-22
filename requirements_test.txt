@@ -1,6 +1,6 @@
 # Tests against the latest Home Assistant version (newest
 # pytest-homeassistant-custom-component that supports the Python version).
 pytest-homeassistant-custom-component
-aiogoecharger==0.1.0
+aiogoecharger==0.2.0
 # Only for tests/test_status.py: the sensors keep the values of goecharger
 goecharger==0.2.1
