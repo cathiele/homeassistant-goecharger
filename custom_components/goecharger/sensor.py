@@ -70,6 +70,21 @@ _sensorUnits = {
     'car_status': {'unit': None}
 }
 
+# Decimals shown in the UI (the state keeps all decimals). Voltages and
+# measured currents have decimals; the current settings are whole amperes.
+_sensorDisplayPrecision = {
+    'u_l1': 2,
+    'u_l2': 2,
+    'u_l3': 2,
+    'u_n': 2,
+    'i_l1': 2,
+    'i_l2': 2,
+    'i_l3': 2,
+    'charger_max_current': 0,
+    'charger_absolute_max_current': 0,
+    'cable_max_current': 0,
+}
+
 _sensorStateClass = {
     'energy_total': SensorStateClass.TOTAL_INCREASING,
     'energy_total_corrected': SensorStateClass.TOTAL_INCREASING,
@@ -332,6 +347,7 @@ class GoeChargerSensor(GoeChargerEntity, SensorEntity):
         self._attr_state_class = stateClass
         self._attr_device_class = deviceClass
         self._attr_options = _sensorOptions.get(attribute)
+        self._attr_suggested_display_precision = _sensorDisplayPrecision.get(attribute)
         self.correctionFactor = correctionFactor
         if attribute in _diagnosticSensors:
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
