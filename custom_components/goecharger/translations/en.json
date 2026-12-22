@@ -18,7 +18,7 @@
                     "name": "Unique name of the charger. It is used in the entity IDs, e.g. sensor.goecharger_wallbox_car_status for the name wallbox.",
                     "scan_interval": "How often the status is read from the charger (minimum 10 seconds).",
                     "correction_factor": "Factor applied to the corrected energy sensors, e.g. 1.0 for no correction.",
-                    "max_current_limit": "16 A for 11 kW models, 32 A for 22 kW models. The number entities do not offer higher currents.",
+                    "max_current_limit": "16 A for 11 kW models, 32 A for 22 kW models. The number entities do not offer higher currents. Only used with the API v1: with the API v2 the charger reports its model.",
                     "api_version": "Automatic uses the API v2 if the charger has it (hardware v3 and newer), otherwise the API v1. Choose API v1 to keep using it; the API must be enabled in the go-e app."
                 }
             },
@@ -36,7 +36,7 @@
                     "host": "IP address or hostname of the charger. The local HTTP API (API v1) must be enabled in the go-e app.",
                     "scan_interval": "How often the status is read from the charger (minimum 10 seconds).",
                     "correction_factor": "Factor applied to the corrected energy sensors, e.g. 1.0 for no correction.",
-                    "max_current_limit": "16 A for 11 kW models, 32 A for 22 kW models. The number entities do not offer higher currents.",
+                    "max_current_limit": "16 A for 11 kW models, 32 A for 22 kW models. The number entities do not offer higher currents. Only used with the API v1: with the API v2 the charger reports its model.",
                     "api_version": "Automatic uses the API v2 if the charger has it (hardware v3 and newer), otherwise the API v1. Choose API v1 to keep using it; the API must be enabled in the go-e app."
                 }
             }

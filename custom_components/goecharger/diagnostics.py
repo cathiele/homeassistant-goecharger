@@ -173,6 +173,7 @@ async def async_get_config_entry_diagnostics(
         # Home Assistant, newest last.
         "last_writes": last_writes,
         "fixture": fixture,
-        # API in use
+        # API in use and, with the API v2, the variant in kW (11 or 22)
         "api_version": str(coordinator.api.api_version),
+        "variant_kw": coordinator.variant,
     }

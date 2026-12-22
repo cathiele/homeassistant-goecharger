@@ -71,7 +71,7 @@ Settings → Devices & services → **Add integration** → **go-eCharger**. Add
 | Name | Unique name of the charger. It is used in the entity IDs, e.g. `sensor.goecharger_wallbox_car_status` for the name `wallbox`, and cannot be changed later. |
 | Poll interval | How often the status is read, in seconds (default 20, minimum 10). |
 | Correction factor | Factor for the "corrected" energy sensors, e.g. `1.05` if the charger measures 5 % too little. `1.0` = no correction. |
-| Highest current of the charger | **16 A (11 kW)** or **32 A (22 kW)**. The charger does not report its model, so the default is 32 A. Choose 16 A for an 11 kW charger: the entities then do not offer more than 16 A. |
+| Highest current of the charger | **16 A (11 kW)** or **32 A (22 kW)**. Only used with the API v1: it does not report the model, so the default is 32 A. Choose 16 A for an 11 kW charger: the entities then do not offer more than 16 A. With the API v2 the charger reports its model and this setting is not used. |
 | API of the charger | **Automatic** (default): the API v2 if the charger has it, otherwise the API v1. **API v1** or **API v2**: always this API. Chargers added before this setting existed use the API v1 until you change it. See [API v1 and API v2](#api-v1-and-api-v2). |
 
 Each charger has its own setting: e.g. an old charger with the API v1 and a new one with the API v2 can be used at the same time.
@@ -86,6 +86,7 @@ The go-eCharger has two local HTTP APIs. Enable the one you use in the go-e app 
 | Temperatures with firmware 60.x | not sent (unknown) | sent |
 | Values | current in 0.1 A, power in 0.1 kW | current in A, power in W (more decimals) |
 | Stop mode | select `stop_mode` | no select: see [Charge limit](#charge-limit) |
+| 11 kW or 22 kW | setting "Highest current of the charger" | reported by the charger (16 A or 32 A) |
 | Allow charging | `alw` (allowed or not) | force state `frc`: off, or neutral (the charger decides, e.g. with its schedule or eco mode) |
 
 Change the API: Settings → Devices & services → go-eCharger → ⋮ → **Reconfigure** → API of the charger.
@@ -272,7 +273,7 @@ The status of each charger is read every 20 seconds (see Poll interval under [Co
 ## Known limitations
 
 - With the API v2, settings that only exist in the API v2 (e.g. switching between 1 and 3 phases) are not available yet.
-- The charger does not report whether it is an 11 kW or a 22 kW model: set the highest current yourself (see [Configuration](#configuration)).
+- With the API v1 the charger does not report whether it is an 11 kW or a 22 kW model: set the highest current yourself (see [Configuration](#configuration)).
 - Hardware v2 with firmware 042: the max current set by the integration may not be shown by the charger ([#84](https://github.com/cathiele/homeassistant-goecharger/issues/84)).
 - Chargers with firmware 60.x (hardware v3 and v4) send no temperature via the API v1: the temperature sensors are unknown. Use the API v2 to get them.
 - The charge limit set by the integration may not be shown in the go-e app ([#78](https://github.com/cathiele/homeassistant-goecharger/issues/78)).
