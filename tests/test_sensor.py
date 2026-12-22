@@ -20,6 +20,7 @@ from homeassistant.const import (
     UnitOfTemperature,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.goecharger.const import DOMAIN
@@ -113,6 +114,37 @@ async def test_device_class(
     assert state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) == unit
     if value is not None:
         assert state.state == value
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
+@pytest.mark.parametrize("charger_fixture", [FIXTURE_CHARGING])
+@pytest.mark.parametrize(
+    ("key", "precision"),
+    [
+        ("u_l1", 2),
+        ("u_l2", 2),
+        ("u_l3", 2),
+        ("u_n", 2),
+        ("i_l1", 2),
+        ("i_l2", 2),
+        ("i_l3", 2),
+        ("charger_max_current", 0),
+        ("charger_absolute_max_current", 0),
+        ("cable_max_current", 0),
+    ],
+)
+async def test_display_precision(
+    hass: HomeAssistant, mock_charger, key: str, precision
+) -> None:
+    """Test voltages and measured currents show 2 decimals, settings none."""
+    await _setup(hass)
+
+    entity_id = f"sensor.goecharger_{CHARGER_NAME}_{key}"
+    entry = er.async_get(hass).async_get(entity_id)
+    options = entry.options.get("sensor", {})
+    assert options.get("suggested_display_precision") == precision
+    # The state keeps the value of the charger.
+    float(hass.states.get(entity_id).state)
 
 
 @pytest.mark.parametrize(
