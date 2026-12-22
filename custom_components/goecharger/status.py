@@ -11,6 +11,7 @@ from typing import Any
 from aiogoecharger import (
     AccessControl,
     Adapter,
+    ApiVersion,
     CableLockMode,
     CarState,
     ChargerError,
@@ -73,6 +74,10 @@ def _decimal(value: float) -> float:
 
 def _temperatures(status: ChargerStatus) -> tuple[Any, list[float | None]]:
     """Return the charger temperature and the four single temperatures."""
+    if status.api_version is ApiVersion.V2:
+        # The mean of the sensors that send a value; no 0 for missing sensors
+        single = list(status.temperatures[:4]) + [None] * (4 - len(status.temperatures[:4]))
+        return status.temperature, [None if t is None else round(t, 2) for t in single]
     if status.temperatures:
         # Sensors that are not sent count as 0 for the mean, as before.
         single = list(status.temperatures[:4]) + [0.0] * (4 - len(status.temperatures[:4]))

@@ -1,8 +1,11 @@
 """Diagnostics for go-eCharger."""
 
+import json
 import re
 
-from aiogoecharger import GoeCharger, GoeChargerError
+from typing import Any
+
+from aiogoecharger import ApiVersion, GoeCharger, GoeChargerError
 
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.config_entries import ConfigEntry
@@ -10,7 +13,8 @@ from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
-from .coordinator import create_api
+from .const import CONF_API_VERSION
+from .coordinator import api_version_of, create_api
 
 # Mapped status (as shown by the sensors) and config entry data.
 TO_REDACT = {CONF_HOST, "serial_number", "wifi_ssid"}
@@ -59,10 +63,66 @@ async def _async_request_fixture(api: GoeCharger) -> dict:
             "firmware": str(status.get("fwv", "unknown")),
             "label": "diagnostics",
             "recorded": dt_util.now().date().isoformat(),
-            "source": "GET /status (API v1), anonymized by Home Assistant diagnostics",
+            "source": f"API {api.api_version}, anonymized by Home Assistant diagnostics",
         },
-        "status": anonymize_raw_status(status),
+        # The status of the API v2 has more personal data
+        "status": (
+            anonymize_raw_status(status)
+            if api.api_version is ApiVersion.V1
+            else anonymize_any_status(status)
+        ),
     }
+
+
+# Raw status of the API v2, anonymized like scripts/record_status.py of
+# aiogoecharger.
+REDACTED = "**REDACTED**"
+SERIAL = "000000"
+SECRET_KEYS = {
+    # API v1
+    "sse", "wss", "wke", "wak", "mcs", "mcu", "mck", "tme",
+    *(f"rc{c}" for c in "ard456789" + "1"),
+    *(f"rn{c}" for c in "amne456789" + "1"),
+    # API v2
+    "fna", "ccw", "wifis", "scan", "host", "hostname", "mac", "ip", "dns", "nif",
+    "cak", "ocppu", "ocppck", "ocppcc", "mqcc", "msc", "mcca", "loc", "utc", "tse",
+    "ocu", "cards", "data", "dll", "bssid", "ssid", "wsc", "wsm", "wsl", "wcb", "wpb",
+    *(f"c{i}n" for i in range(10)),
+    *(f"c{i}i" for i in range(10)),
+}
+# IP, MAC, URL, e-mail
+PERSONAL_TEXT = re.compile(r"\d+\.\d+\.\d+\.\d+|([0-9a-f]{2}:){5}|://|@", re.IGNORECASE)
+
+
+def _replace_serial(value: Any, serial: str) -> Any:
+    if isinstance(value, str):
+        return value.replace(serial, SERIAL)
+    if isinstance(value, list):
+        return [_replace_serial(item, serial) for item in value]
+    if isinstance(value, dict):
+        return {key: _replace_serial(item, serial) for key, item in value.items()}
+    return value
+
+
+def anonymize_any_status(status: dict) -> dict:
+    """Return a status of API v1 or v2 without personal data."""
+    result: dict[str, Any] = {}
+    for key, value in status.items():
+        if key == "sse":
+            result[key] = SERIAL
+        elif key in SECRET_KEYS or SECRET_KEY.search(key):
+            result[key] = None if value is None else REDACTED
+        elif isinstance(value, str) and PERSONAL_TEXT.search(value):
+            result[key] = REDACTED
+        elif isinstance(value, (list, dict)) and PERSONAL_TEXT.search(json.dumps(value)):
+            # e.g. a list of MAC addresses
+            result[key] = REDACTED
+        else:
+            result[key] = value
+    serial = str(status.get("sse") or "")
+    if len(serial) >= 4:
+        result = _replace_serial(result, serial)
+    return result
 
 
 def _hide_host(text: str, host: str) -> str:
@@ -79,7 +139,11 @@ async def async_get_config_entry_diagnostics(
     # answer of the charger (or the error).
     coordinator = getattr(entry, "runtime_data", None)
     host = entry.data[CONF_HOST]
-    api = coordinator.api if coordinator else create_api(hass, host)
+    api = (
+        coordinator.api
+        if coordinator is not None
+        else create_api(hass, host, api_version_of(entry.data.get(CONF_API_VERSION)))
+    )
     fixture = await _async_request_fixture(api)
     if "error" in fixture:
         fixture["error"] = _hide_host(fixture["error"], host)
@@ -91,6 +155,7 @@ async def async_get_config_entry_diagnostics(
             "status": {},
             "last_writes": [],
             "fixture": fixture,
+            "api_version": str(api.api_version),
         }
     last_writes = [
         {**write, "result": _hide_host(write["result"], host)}
@@ -108,4 +173,6 @@ async def async_get_config_entry_diagnostics(
         # Home Assistant, newest last.
         "last_writes": last_writes,
         "fixture": fixture,
+        # API in use
+        "api_version": str(coordinator.api.api_version),
     }

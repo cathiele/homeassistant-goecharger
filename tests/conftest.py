@@ -4,13 +4,18 @@ from collections.abc import Generator
 import json
 from pathlib import Path
 from unittest.mock import MagicMock, PropertyMock, patch
-from urllib.parse import unquote
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 import pytest
 
 from .const import CHARGER_HOST, FIXTURE_IDLE
 
 FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def load_v2_status(name: str) -> dict:
+    """Return the API v2 /api/status of a recorded fixture in fixtures/v2."""
+    return load_status(f"v2/{name}")
 
 
 def load_status(name: str) -> dict:
@@ -53,17 +58,36 @@ class FakeResponse:
 
 
 class FakeSession:
-    """HTTP session that passes every request to mock(url)."""
+    """HTTP session that passes every request to mock(url).
 
-    def __init__(self, mock: MagicMock) -> None:
+    v2 maps a host to the status of a charger with the API v2; other hosts
+    only have the API v1.
+    """
+
+    def __init__(self, mock: MagicMock, v2: dict[str, dict] | None = None) -> None:
         """Initialize the session."""
         self._mock = mock
+        self._v2 = v2 or {}
 
     async def get(self, url, *args, **kwargs) -> FakeResponse:
         """Send GET url.
 
-        A ValueError of mock is an answer that is not JSON.
+        A ValueError of mock is an answer that is not JSON. The simulated
+        charger only has the API v1: /api/... answers with HTTP 404.
         """
+        if "/api/" in str(url):
+            parts = urlsplit(str(url))
+            status = self._v2.get(parts.hostname)
+            if status is None:
+                response = FakeResponse(None)
+                response.status = 404
+                return response
+            self._mock(str(url))
+            if parts.path == "/api/set":
+                values = {key: json.loads(value) for key, value in parse_qsl(parts.query)}
+                status.update(values)
+                return FakeResponse(answer(dict.fromkeys(values, True)))
+            return FakeResponse(answer(status))
         try:
             return FakeResponse(self._mock(str(url)))
         except ValueError:

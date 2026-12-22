@@ -10,14 +10,16 @@
                     "name": "Im Homeassistant eindeutiger Name des Chargers",
                     "scan_interval": "Abfrageintervall in Sekunden",
                     "correction_factor": "Korrekturfaktor für ungenaue Spannungsmessung",
-                    "max_current_limit": "Höchster Strom des Chargers"
+                    "max_current_limit": "Höchster Strom des Chargers",
+                    "api_version": "API des Chargers"
                 },
                 "data_description": {
                     "host": "IP-Adresse oder Hostname des Chargers. Die lokale HTTP-API (API v1) muss in der go-e App aktiviert sein.",
                     "name": "Eindeutiger Name des Chargers. Er wird in den Entitäts-IDs verwendet, z. B. sensor.goecharger_wallbox_car_status für den Namen «wallbox».",
                     "scan_interval": "Wie oft der Status vom Charger gelesen wird (mindestens 10 Sekunden).",
                     "correction_factor": "Faktor für die korrigierten Energie-Sensoren, z. B. 1.0 für keine Korrektur.",
-                    "max_current_limit": "16 A für 11-kW-Modelle, 32 A für 22-kW-Modelle. Die Zahl-Entitäten bieten keine höheren Ströme an."
+                    "max_current_limit": "16 A für 11-kW-Modelle, 32 A für 22-kW-Modelle. Die Zahl-Entitäten bieten keine höheren Ströme an.",
+                    "api_version": "Automatisch verwendet die API v2, wenn der Charger sie hat (ab Hardware v3), sonst die API v1. Mit API v1 bleibt alles wie bisher; die API muss in der go-e App aktiviert sein."
                 }
             },
             "reconfigure": {
@@ -27,13 +29,15 @@
                     "host": "Hostname oder IP-Address im lokalen Netzwerk",
                     "scan_interval": "Abfrageintervall in Sekunden",
                     "correction_factor": "Korrekturfaktor für ungenaue Spannungsmessung",
-                    "max_current_limit": "Höchster Strom des Chargers"
+                    "max_current_limit": "Höchster Strom des Chargers",
+                    "api_version": "API des Chargers"
                 },
                 "data_description": {
                     "host": "IP-Adresse oder Hostname des Chargers. Die lokale HTTP-API (API v1) muss in der go-e App aktiviert sein.",
                     "scan_interval": "Wie oft der Status vom Charger gelesen wird (mindestens 10 Sekunden).",
                     "correction_factor": "Faktor für die korrigierten Energie-Sensoren, z. B. 1.0 für keine Korrektur.",
-                    "max_current_limit": "16 A für 11-kW-Modelle, 32 A für 22-kW-Modelle. Die Zahl-Entitäten bieten keine höheren Ströme an."
+                    "max_current_limit": "16 A für 11-kW-Modelle, 32 A für 22-kW-Modelle. Die Zahl-Entitäten bieten keine höheren Ströme an.",
+                    "api_version": "Automatisch verwendet die API v2, wenn der Charger sie hat (ab Hardware v3), sonst die API v1. Mit API v1 bleibt alles wie bisher; die API muss in der go-e App aktiviert sein."
                 }
             }
         },
@@ -45,7 +49,8 @@
         },
         "error": {
             "cannot_connect": "Keine Verbindung zum Charger. Bitte Adresse prüfen und ob die lokale HTTP-API (API v1) aktiviert ist.",
-            "name_exists": "Ein Charger mit diesem Namen ist bereits eingerichtet."
+            "name_exists": "Ein Charger mit diesem Namen ist bereits eingerichtet.",
+            "api_not_supported": "Der Charger antwortet nicht mit dieser API. Aktiviere sie in der go-e App oder wähle eine andere API."
         }
     },
     "entity": {
@@ -238,6 +243,13 @@
                 "16": "16 A (11 kW)",
                 "32": "32 A (22 kW)"
             }
+        },
+        "api_version": {
+            "options": {
+                "auto": "Automatisch",
+                "v1": "API v1",
+                "v2": "API v2"
+            }
         }
     },
     "services": {
@@ -333,6 +345,42 @@
         "yaml_import_already_configured": {
             "title": "go-eCharger {charger_name} ist doppelt eingerichtet",
             "description": "Der Charger {charger_name} ({host}) aus der `configuration.yaml` ist im UI bereits unter einem anderen Namen eingerichtet und wurde deshalb nicht importiert. Er funktioniert weiterhin über die `configuration.yaml`.\n\nEntferne ihn aus der `configuration.yaml` und starte Home Assistant neu, oder entferne den Charger im UI (Einstellungen → Geräte & Dienste → go-eCharger), damit er beim nächsten Start aus der `configuration.yaml` importiert wird."
+        },
+        "api_v2_available": {
+            "title": "{charger_name}: Der Charger hat auch die API v2",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "{charger_name}: Der Charger hat auch die API v2",
+                        "description": "Der Charger {charger_name} wurde eingerichtet, bevor die Integration die API v2 verwenden konnte, und verwendet deshalb die API v1.\n\nMit der API v2 gibt es z. B. die Temperaturen (Firmware 60.x) und genauere Werte. Der Select «Stoppmodus» fällt mit der API v2 weg: Das Ladelimit allein beendet das Laden. Passe Automationen an, die den Stoppmodus verwenden.\n\nWähle eine API oder ignoriere diese Meldung, um bei der API v1 zu bleiben. Ändern kannst du es später unter Einstellungen → Geräte & Dienste → go-eCharger → ⋮ → Neu konfigurieren.",
+                        "menu_options": {
+                            "use_auto": "Automatisch (API v2)",
+                            "use_v1": "Bei API v1 bleiben"
+                        }
+                    }
+                },
+                "abort": {
+                    "entry_removed": "Der Charger wurde entfernt."
+                }
+            }
+        },
+        "api_not_available": {
+            "title": "{charger_name}: Die API {api} antwortet nicht",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "{charger_name}: Die API {api} antwortet nicht",
+                        "description": "Der Charger {charger_name} antwortet nicht mit der gewählten API {api}, aber mit der API {other_api}. Vermutlich ist die API {api} in der go-e App deaktiviert.\n\nAktiviere entweder die API {api} in der go-e App (Einstellungen des Chargers → API): Diese Meldung verschwindet dann von selbst. Oder verwende die API {other_api}.",
+                        "menu_options": {
+                            "use_v1": "API v1 verwenden",
+                            "use_v2": "API v2 verwenden"
+                        }
+                    }
+                },
+                "abort": {
+                    "entry_removed": "Der Charger wurde entfernt."
+                }
+            }
         }
     }
 }

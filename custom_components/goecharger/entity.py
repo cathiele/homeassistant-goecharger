@@ -2,11 +2,28 @@
 
 from aiogoecharger import GoeChargerError
 
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import GoeChargerCoordinator
+
+
+@callback
+def async_remove_unsupported(
+    hass: HomeAssistant, platform: str, charger_name: str, keys
+) -> None:
+    """Remove entities the API of the charger does not support.
+
+    E.g. after a change from API v2 to API v1 in the settings.
+    """
+    registry = er.async_get(hass)
+    for key in keys:
+        unique_id = f"{charger_name}_{key}"
+        if entity_id := registry.async_get_entity_id(platform, DOMAIN, unique_id):
+            registry.async_remove(entity_id)
 
 
 class GoeChargerEntity(CoordinatorEntity):

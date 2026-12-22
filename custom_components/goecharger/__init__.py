@@ -17,7 +17,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.discovery import async_load_platform
 from homeassistant.util import slugify
 
-from .const import DOMAIN, CONF_SERIAL, CONF_CHARGERS, CONF_CORRECTION_FACTOR, CONF_NAME, CHARGER_API
+from .const import DOMAIN, CONF_SERIAL, CONF_CHARGERS, CONF_CORRECTION_FACTOR, CONF_NAME, CHARGER_API, CONF_API_VERSION, API_V1, API_V2
 
 from .coordinator import (
     DEFAULT_UPDATE_INTERVAL,
@@ -25,6 +25,7 @@ from .coordinator import (
     GoeChargerConfigEntry,
     GoeChargerCoordinator,
     RecordingGoeCharger,
+    api_version_of,
     async_get_coordinators,
     async_get_sensor_values,
     create_api,
@@ -82,7 +83,10 @@ async def async_setup_entry(hass, config: GoeChargerConfigEntry):
     _LOGGER.debug(repr(config.data))
 
     name = config.data[CONF_NAME]
-    charger = RecordingGoeCharger(hass, config.data[CONF_HOST])
+    # Each charger has its own client: one can use the API v1, another v2.
+    charger = RecordingGoeCharger(
+        hass, config.data[CONF_HOST], api_version_of(config.data.get(CONF_API_VERSION))
+    )
     coordinator = GoeChargerCoordinator(
         hass,
         config,
@@ -106,7 +110,40 @@ async def async_setup_entry(hass, config: GoeChargerConfigEntry):
         hass.config_entries.async_update_entry(config, unique_id=serial)
 
     await hass.config_entries.async_forward_entry_setups(config, PLATFORMS)
+
+    if CONF_API_VERSION not in config.data:
+        # Set up before the API setting existed: API v1. Tell the user if the
+        # charger also has the API v2.
+        config.async_create_background_task(
+            hass, _async_check_api_v2(hass, config), "goecharger check API v2"
+        )
+    else:
+        ir.async_delete_issue(hass, DOMAIN, api_v2_issue_id(config.entry_id))
     return True
+
+
+def api_v2_issue_id(entry_id: str) -> str:
+    """Return the ID of the issue "the charger also has the API v2"."""
+    return f"api_v2_available_{entry_id}"
+
+
+async def _async_check_api_v2(hass, config: GoeChargerConfigEntry) -> None:
+    try:
+        await async_get_sensor_values(
+            create_api(hass, config.data[CONF_HOST], api_version_of(API_V2))
+        )
+    except (GoeChargerError, ValueError):
+        return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        api_v2_issue_id(config.entry_id),
+        is_fixable=True,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="api_v2_available",
+        translation_placeholders={"charger_name": config.data[CONF_NAME]},
+        data={"entry_id": config.entry_id},
+    )
 
 
 async def async_unload_entry(hass, entry: GoeChargerConfigEntry):
@@ -203,7 +240,8 @@ async def _async_set_up_yaml_chargers(hass, config, chargers, scan_interval):
         host = charger[0][CONF_HOST]
         _LOGGER.debug(f"charger: '{chargerName}' host: '{host}' ")
 
-        goeCharger = RecordingGoeCharger(hass, host)
+        # configuration.yaml: API v1, as before
+        goeCharger = RecordingGoeCharger(hass, host, api_version_of(API_V1))
         chargerApi[chargerName] = goeCharger
         coordinators[chargerName] = GoeChargerCoordinator(
             hass, None, chargerName, goeCharger, scan_interval
@@ -243,7 +281,9 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
 
         if host:
             if not serial:
-                status = await async_get_sensor_values(create_api(hass, host))
+                status = await async_get_sensor_values(
+                    create_api(hass, host, api_version_of(API_V1))
+                )
                 serial = status["serial_number"]
             chargers.append([{CONF_NAME: serial, CONF_HOST: host, CONF_CORRECTION_FACTOR: correctionFactor}])
         _LOGGER.debug(repr(chargers))
