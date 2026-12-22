@@ -22,6 +22,7 @@ Monitor and control a [go-eCharger](https://go-e.com) wallbox from Home Assistan
 - Charging state, power, current, voltage, energy and temperature as sensors, with long-term statistics and for the energy dashboard
 - Allow or stop charging with a switch
 - Change max current, absolute max current, charge limit, stop mode and cable lock mode on the dashboard or in automations
+- With the API v2: restart the charger
 - Several chargers, each as its own device
 - Correction factor for older chargers that measure the voltage and energy 5–10 % too low
 - Diagnostics download for bug reports
@@ -88,6 +89,8 @@ The go-eCharger has two local HTTP APIs. Enable the one you use in the go-e app 
 | Stop mode | select `stop_mode` | no select: see [Charge limit](#charge-limit) |
 | 11 kW or 22 kW | setting "Highest current of the charger" | reported by the charger (16 A or 32 A) |
 | Allow charging | `alw` (allowed or not) | force state `frc`: off, or neutral (the charger decides, e.g. with its schedule or eco mode) |
+| Device model | "HOME" | e.g. "go-eCharger V4 11 kW" |
+| Restart | – | button `restart` |
 
 Change the API: Settings → Devices & services → go-eCharger → ⋮ → **Reconfigure** → API of the charger.
 
@@ -133,6 +136,7 @@ Each charger is a device with these entities. `<name>` is the name of the charge
 | `number.goecharger_<name>_charge_limit` | Charge limit in kWh (0.1 kWh steps), `0` = no limit. See [Charge limit](#charge-limit). |
 | `select.goecharger_<name>_stop_mode` | Stop mode: `manual` or `kwh_based` (stop when the charge limit is reached). API v1 only. |
 | `select.goecharger_<name>_cable_lock_mode` | Cable lock mode (configuration): `unlock_car_first` (locked while a car is connected), `automatic` (unlock when charging is finished), `locked` (always locked). |
+| `button.goecharger_<name>_restart` | Restarts the charger (configuration). It is unavailable for a few seconds. API v2 only. |
 
 ### Sensors
 
@@ -272,7 +276,7 @@ The status of each charger is read every 20 seconds (see Poll interval under [Co
 
 ## Known limitations
 
-- With the API v2, settings that only exist in the API v2 (e.g. switching between 1 and 3 phases) are not available yet.
+- Some entities only exist with the API v2, see [API v1 and API v2](#api-v1-and-api-v2).
 - With the API v1 the charger does not report whether it is an 11 kW or a 22 kW model: set the highest current yourself (see [Configuration](#configuration)).
 - Hardware v2 with firmware 042: the max current set by the integration may not be shown by the charger ([#84](https://github.com/cathiele/homeassistant-goecharger/issues/84)).
 - Chargers with firmware 60.x (hardware v3 and v4) send no temperature via the API v1: the temperature sensors are unknown. Use the API v2 to get them.

@@ -152,6 +152,50 @@ async def remove(ha, charger):
     return entry_id
 
 
+# Entities of the API v2, per feature
+V2_ENTITIES = {
+    "restart": "button.{p}_restart",
+}
+
+
+def v2_entities(charger):
+    return [entity.format(p=charger["p"]) for entity in V2_ENTITIES.values()]
+
+
+async def model_of(ha, charger):
+    e = await entry(ha, charger)
+    items = await ha.call({"type": "config/device_registry/list"})
+    return next((d["model"] for d in items if e["entry_id"] in d["config_entries"]), None)
+
+
+async def sim_state(s, port):
+    async with s.get(f"http://127.0.0.1:{port}/sim/state") as r:
+        return await r.json()
+
+
+async def v2_features(ha, s):
+    """Only with the API v2."""
+    await sim(s, APIV2["port"], plug=1, phases=3, psm=0)
+    await setv(ha, f"number.{APIV2['p']}_max_current", 6)
+    await v2_model_restart(ha, s)
+
+
+async def v2_model_restart(ha, s):
+    c, port, p = APIV2, APIV2["port"], APIV2["p"]
+    title("API v2: device model")
+    check(await model_of(ha, c) == "go-eCharger V4 11 kW", f"model {await model_of(ha, c)}")
+
+    title("API v2: restart")
+    restarts = (await sim_state(s, port))["restarts"]
+    status, _ = await ha.service("button", "press", {"entity_id": f"button.{p}_restart"})
+    check(status == 200, "restart pressed")
+    check((await sim_state(s, port))["restarts"] == restarts + 1, "charger restarted (rst)")
+    check(await wait_value(ha, f"sensor.{p}_car_status", "charging", 60), "back after the restart")
+    e = await entry(ha, c)
+    check(not [i for i in await ha.issues() if e["entry_id"] in i], "no repair after the restart")
+    check(await api_of(ha, c) == "v2", "still API v2")
+
+
 # --- charging: the same for both APIs ------------------------------------
 
 
@@ -384,6 +428,8 @@ async def step_add(s):
         check(f"sensor.{charger['p']}_car_status" in names, f"entity IDs from the name ({len(names)})")
         check((f"select.{charger['p']}_stop_mode" in names) == (expected == "v1"),
               "stop mode select only with API v1")
+        check(all((e in names) == (expected == "v2") for e in v2_entities(charger)),
+              "restart, phase switching, force charging, charging reason only with API v2")
         check(len(await devices_of(ha, e["entry_id"])) == 1, "one device")
         check(await ha.value(f"sensor.{charger['p']}_car_status") == "charging", "charging")
         r = await add(ha, {**charger, "name": "other"}, api)
@@ -417,12 +463,13 @@ async def step_main(s):
     check(r.get("type") == "create_entry", "fixed: automatic")
     check(await wait_api(ha, APIV2, "v2"), f"{APIV2['name']} API v2")
     after = await entities_of(ha, e2["entry_id"])
-    check(set(after) == set(before) - {f"select.{APIV2['p']}_stop_mode"},
-          "same entity IDs, only the stop mode select removed")
+    check(set(after) == (set(before) - {f"select.{APIV2['p']}_stop_mode"}) | set(v2_entities(APIV2)),
+          "same entity IDs, stop mode select removed, entities of the API v2 added")
     check(f"api_v2_available_{e2['entry_id']}" not in await ha.issues(), "repair gone")
     check(await wait_value(ha, f"sensor.{APIV2['p']}_charger_temp", "18.88"), "v2: temperature")
 
     await charging(ha, s, APIV2, "v2")
+    await v2_features(ha, s)
 
     title(f"Reconfigure {APIV2['name']}: API v1, 32 A, poll interval")
     current, r = await reconfigure(ha, e2["entry_id"], api_version="v1", max_current_limit="32",
@@ -432,7 +479,9 @@ async def step_main(s):
     check(r.get("reason") == "reconfigure_successful", f"{r.get('reason')}")
     check(await wait_api(ha, APIV2, "v1"), "API v1")
     check(await wait_value(ha, f"select.{APIV2['p']}_stop_mode", "manual"), "stop mode select back")
-    check(set(await entities_of(ha, e2["entry_id"])) == set(before), "same entity IDs as before")
+    check(set(await entities_of(ha, e2["entry_id"])) == set(before),
+          "same entity IDs as before (entities of the API v2 removed)")
+    check(await model_of(ha, APIV2) == "HOME", "API v1: model HOME")
     state = await ha.state(f"number.{APIV2['p']}_absolute_max_current")
     check(state["attributes"]["max"] == 32, "absolute max current up to 32 A")
     e2 = await entry(ha, APIV2)

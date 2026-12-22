@@ -9,6 +9,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import GoeChargerCoordinator
+from .v2 import model_name
 
 
 @callback
@@ -46,7 +47,8 @@ class GoeChargerEntity(CoordinatorEntity):
             "identifiers": {(DOMAIN, chargerName)},
             "name": chargerName,
             "manufacturer": "go-e",
-            "model": "HOME",
+            # Model and variant reported by the API v2
+            "model": model_name(coordinator.charger_status),
             "sw_version": data.get("firmware"),
             "serial_number": data.get("serial_number"),
             "configuration_url": f"http://{coordinator.api.host}",
@@ -57,10 +59,10 @@ class GoeChargerEntity(CoordinatorEntity):
         """Return True if the charger's status is known."""
         return super().available and self.coordinator.data is not None
 
-    async def async_write_setting(self, method: str, value) -> None:
+    async def async_write_setting(self, method: str, *args) -> None:
         """Write a setting with a library setter and refresh the status."""
         try:
-            await getattr(self.coordinator.api, method)(value)
+            await getattr(self.coordinator.api, method)(*args)
         except (GoeChargerError, ValueError) as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
