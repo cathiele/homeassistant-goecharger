@@ -1,7 +1,7 @@
 import logging
 from datetime import timedelta
 
-import requests
+from aiogoecharger import GoeChargerError
 import voluptuous as vol
 
 from homeassistant import config_entries
@@ -12,8 +12,8 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
     SelectSelectorMode,
 )
-from goecharger import GoeCharger
 
+from .coordinator import async_get_sensor_values, create_api
 from .const import (
     DOMAIN,
     CONF_NAME,
@@ -55,13 +55,13 @@ class CannotConnect(Exception):
     """The charger could not be reached."""
 
 
-def _request_serial_number(host):
+async def _async_request_serial_number(hass, host):
     """Return the serial number of the charger at host."""
     try:
-        status = GoeCharger(host).requestStatus()
-    except (requests.exceptions.RequestException, ValueError) as err:
+        status = await async_get_sensor_values(create_api(hass, host))
+    except (GoeChargerError, ValueError) as err:
         raise CannotConnect from err
-    if status.get("car_status", "unknown") == "unknown":
+    if status["car_status"] == "unknown":
         raise CannotConnect
     return str(status.get("serial_number", "")) or None
 
@@ -81,8 +81,8 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 errors[CONF_NAME] = "name_exists"
             else:
                 try:
-                    serial = await self.hass.async_add_executor_job(
-                        _request_serial_number, info[CONF_HOST]
+                    serial = await _async_request_serial_number(
+                        self.hass, info[CONF_HOST]
                     )
                 except CannotConnect:
                     errors["base"] = "cannot_connect"
@@ -115,8 +115,8 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         The entities keep their IDs: they have the same unique IDs.
         """
         try:
-            serial = await self.hass.async_add_executor_job(
-                _request_serial_number, import_data[CONF_HOST]
+            serial = await _async_request_serial_number(
+                self.hass, import_data[CONF_HOST]
             )
         except CannotConnect:
             return self.async_abort(reason="cannot_connect")
@@ -137,8 +137,8 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
         if info is not None:
             try:
-                serial = await self.hass.async_add_executor_job(
-                    _request_serial_number, info[CONF_HOST]
+                serial = await _async_request_serial_number(
+                    self.hass, info[CONF_HOST]
                 )
             except CannotConnect:
                 errors["base"] = "cannot_connect"

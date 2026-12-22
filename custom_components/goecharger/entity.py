@@ -1,6 +1,6 @@
 """Base entity for go-eCharger."""
 
-import requests
+from aiogoecharger import GoeChargerError
 
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -43,10 +43,8 @@ class GoeChargerEntity(CoordinatorEntity):
     async def async_write_setting(self, method: str, value) -> None:
         """Write a setting with a library setter and refresh the status."""
         try:
-            await self.hass.async_add_executor_job(
-                getattr(self.coordinator.api, method), value
-            )
-        except (requests.exceptions.RequestException, ValueError) as err:
+            await getattr(self.coordinator.api, method)(value)
+        except (GoeChargerError, ValueError) as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="update_failed",

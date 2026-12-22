@@ -19,10 +19,18 @@ from homeassistant.components.sensor import (
 )
 
 
-from goecharger import GoeCharger
 
 from .const import CONF_CHARGERS, DOMAIN, CONF_NAME, CONF_CORRECTION_FACTOR
 from .entity import GoeChargerEntity
+from .status import (
+    ACCESS_CONTROL,
+    ADAPTER,
+    CAR_STATUS,
+    CHARGER_ERROR,
+    STOP_MODE,
+    UNKNOWN,
+    UNKNOWN_ERROR,
+)
 
 # Read-only, updated by the coordinator: no limit.
 PARALLEL_UPDATES = 0
@@ -151,14 +159,13 @@ _sensorDeviceClass = {
     'lf_n': SensorDeviceClass.POWER_FACTOR,
 }
 
-# Possible states of the ENUM sensors: the texts of the library, unchanged,
-# plus the value it reports for an unknown code.
+# Possible states of the ENUM sensors, plus the value for an unknown code.
 _sensorOptions = {
-    'car_status': [*GoeCharger.GO_CAR_STATUS.values(), 'unknown'],
-    'charger_err': [*GoeCharger.GO_ERR.values(), 'UNKNOWN'],
-    'charger_access': [*GoeCharger.GO_ACCESS.values(), 'unknown'],
-    'stop_mode': [*GoeCharger.GO_STOP_MODE.values(), 'unknown'],
-    'adapter': [*GoeCharger.GO_ADAPTER.values(), 'unknown'],
+    'car_status': [*CAR_STATUS.values(), UNKNOWN],
+    'charger_err': [*CHARGER_ERROR.values(), UNKNOWN_ERROR],
+    'charger_access': [*ACCESS_CONTROL.values(), UNKNOWN],
+    'stop_mode': [*STOP_MODE.values(), UNKNOWN],
+    'adapter': [*ADAPTER.values(), UNKNOWN],
 }
 
 # Technical details: shown under "Diagnostic" on the device page and not

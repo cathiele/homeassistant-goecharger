@@ -4,8 +4,8 @@ import json
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import aiohttp
 import pytest
-import requests
 
 from homeassistant.components.number import ATTR_MAX, ATTR_VALUE, SERVICE_SET_VALUE
 from homeassistant.components.select import ATTR_OPTION, ATTR_OPTIONS, SERVICE_SELECT_OPTION
@@ -131,6 +131,8 @@ async def test_max_current_limit_setting(
         (ABSOLUTE_MAX_CURRENT, 32, "ama=32"),
         (CHARGE_LIMIT, 2.5, "dwo=25"),
         (CHARGE_LIMIT, 0, "dwo=0"),
+        # Rounded to 0.1 kWh (goecharger cut off: 2.2 kWh)
+        (CHARGE_LIMIT, 2.2999999999999998, "dwo=23"),
     ],
 )
 async def test_set_number(
@@ -234,7 +236,7 @@ async def test_select_state_from_charger(
 async def test_set_charger_unreachable(hass: HomeAssistant, mock_charger) -> None:
     """Test a connection error is reported to the caller."""
     await _setup(hass)
-    mock_charger.side_effect = requests.exceptions.ConnectionError
+    mock_charger.side_effect = aiohttp.ClientConnectionError
 
     with pytest.raises(HomeAssistantError, match=f'"{CHARGER_NAME}"') as err:
         await hass.services.async_call(

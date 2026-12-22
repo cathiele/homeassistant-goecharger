@@ -4,10 +4,10 @@ from datetime import timedelta
 import json
 from pathlib import Path
 import string
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
-import requests
+import aiohttp
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL, STATE_UNAVAILABLE
@@ -24,7 +24,7 @@ from custom_components.goecharger.const import (
 )
 from custom_components.goecharger.coordinator import async_get_coordinators
 
-from .conftest import load_status
+from .conftest import answer, apply_payload, load_status
 from .const import CHARGER_HOST, CHARGER_NAME, FIXTURE_IDLE, MOCK_CONFIG_ENTRY_DATA
 
 SERIAL = "000000"
@@ -46,7 +46,7 @@ async def _shutdown_yaml_coordinators(hass: HomeAssistant) -> None:
 
 
 def _unreachable(mock_charger) -> None:
-    mock_charger.side_effect = requests.exceptions.ConnectionError
+    mock_charger.side_effect = aiohttp.ClientConnectionError
 
 
 async def test_import(hass: HomeAssistant, mock_charger) -> None:
@@ -181,9 +181,7 @@ async def test_import_cannot_connect_services(hass: HomeAssistant, mock_charger)
     status = load_status(FIXTURE_IDLE)
 
     def fake_get(url, *args, **kwargs):
-        response = MagicMock()
-        response.json.return_value = status
-        return response
+        return answer(apply_payload(status, url))
 
     mock_charger.side_effect = fake_get
     await hass.services.async_call(

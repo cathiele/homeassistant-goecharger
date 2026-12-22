@@ -9,8 +9,11 @@
   "documentation": "https://github.com/cathiele/homeassistant-goecharger",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/cathiele/homeassistant-goecharger/issues",
+  "loggers": [
+    "aiogoecharger"
+  ],
   "requirements": [
-    "goecharger==0.2.1"
+    "aiogoecharger==0.1.0"
   ],
   "version": "0.31.1"
 }

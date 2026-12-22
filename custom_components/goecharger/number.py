@@ -59,7 +59,7 @@ NUMBERS = (
         value_key="charger_max_current",
         # Same as the set_max_current service: temporary value (amx), which
         # the charger does not write to its flash memory.
-        setter="setTmpMaxCurrent",
+        setter="async_set_current",
         convert=int,
         max_value_fn=_max_current_limit,
         current=True,
@@ -74,7 +74,7 @@ NUMBERS = (
         key="absolute_max_current",
         translation_key="absolute_max_current",
         value_key="charger_absolute_max_current",
-        setter="setAbsoluteMaxCurrent",
+        setter="async_set_absolute_max_current",
         convert=int,
         current=True,
         native_min_value=6,
@@ -89,7 +89,7 @@ NUMBERS = (
         key="charge_limit",
         translation_key="charge_limit",
         value_key="charge_limit",
-        setter="setChargeLimit",
+        setter="async_set_charge_limit",
         convert=float,
         # 0 = no limit
         native_min_value=0,

@@ -1,10 +1,10 @@
 """Tests for the go-eCharger data update."""
 
 from datetime import timedelta
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
+import aiohttp
 import pytest
-import requests
 
 from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
@@ -14,7 +14,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.goecharger.const import CONF_NAME, DOMAIN
 from custom_components.goecharger.coordinator import async_get_coordinators
 
-from .conftest import load_status
+from .conftest import charger_error, load_status
 from .const import CHARGER_HOST, CHARGER_NAME, FIXTURE_IDLE, MOCK_CONFIG_ENTRY_DATA
 
 
@@ -45,12 +45,12 @@ async def test_chargers_are_updated_independently(hass: HomeAssistant) -> None:
 
     def fake_get(url, *args, **kwargs):
         if url.startswith(f"http://{other_host}/"):
-            raise requests.exceptions.ConnectionError
+            raise aiohttp.ClientConnectionError
         response = MagicMock()
         response.json.return_value = status
         return response
 
-    with patch("goecharger.goecharger.requests.get", side_effect=fake_get):
+    with charger_error(fake_get):
         assert await async_setup_component(
             hass,
             DOMAIN,

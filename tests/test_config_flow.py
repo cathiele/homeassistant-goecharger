@@ -1,9 +1,9 @@
 """Tests for the go-eCharger config flow."""
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
+import aiohttp
 import pytest
-import requests
 
 from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL
@@ -17,7 +17,7 @@ from custom_components.goecharger.const import (
     DOMAIN,
 )
 
-from .conftest import load_status
+from .conftest import answer, charger_error, load_status
 from .const import CHARGER_NAME, FIXTURE_IDLE, MOCK_CONFIG_ENTRY_DATA
 
 # Serial number in the recorded (anonymized) status fixtures.
@@ -63,8 +63,8 @@ async def test_user_flow_max_current_limit(hass: HomeAssistant, mock_charger) ->
 @pytest.mark.parametrize(
     "error",
     [
-        requests.exceptions.ConnectionError,
-        requests.exceptions.ReadTimeout,
+        aiohttp.ClientConnectionError,
+        TimeoutError,
         ValueError("Expecting value"),
     ],
 )
@@ -74,7 +74,7 @@ async def test_user_flow_cannot_connect(
     """Test the form is shown again when the charger cannot be reached."""
     result = await _start(hass)
 
-    with patch("goecharger.goecharger.requests.get", side_effect=error):
+    with charger_error(error):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], MOCK_CONFIG_ENTRY_DATA
         )
@@ -240,15 +240,24 @@ async def test_reconfigure_shows_current_values(
     assert suggested[CONF_MAX_CURRENT_LIMIT] == "32"
 
 
+async def test_user_flow_not_a_charger(hass: HomeAssistant, mock_charger) -> None:
+    """Test a device that answers without the state of a car is not added."""
+    result = await _start(hass)
+
+    with charger_error(lambda url: answer({"fwv": "60.6"})):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], MOCK_CONFIG_ENTRY_DATA
+        )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "cannot_connect"}
+
+
 async def test_reconfigure_cannot_connect(hass: HomeAssistant, mock_charger) -> None:
     """Test the form is shown again when the charger cannot be reached."""
     entry = await _setup_entry(hass)
     result = await entry.start_reconfigure_flow(hass)
 
-    with patch(
-        "goecharger.goecharger.requests.get",
-        side_effect=requests.exceptions.ConnectionError,
-    ):
+    with charger_error(aiohttp.ClientConnectionError):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], RECONFIGURE_INPUT
         )

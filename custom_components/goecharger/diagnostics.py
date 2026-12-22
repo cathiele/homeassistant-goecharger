@@ -2,13 +2,15 @@
 
 import re
 
-import requests
+from aiogoecharger import GoeCharger, GoeChargerError
 
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
+
+from .coordinator import create_api
 
 # Mapped status (as shown by the sensors) and config entry data.
 TO_REDACT = {CONF_HOST, "serial_number", "wifi_ssid"}
@@ -44,15 +46,12 @@ def anonymize_raw_status(status: dict) -> dict:
     return result
 
 
-def _request_fixture(host: str) -> dict:
+async def _async_request_fixture(api: GoeCharger) -> dict:
     """Return the raw status in the format of tests/fixtures/."""
     try:
-        response = requests.get(f"http://{host}/status", timeout=10)
-        status = response.json()
-    except (requests.exceptions.RequestException, ValueError) as err:
+        status = await api.async_get_raw_status()
+    except GoeChargerError as err:
         return {"error": f"{type(err).__name__}: {err}"}
-    if not isinstance(status, dict):
-        return {"error": f"Unexpected response: {type(status).__name__}"}
     return {
         "_meta": {
             # API v1 does not report the hardware version: fill in v2, v3, ...
@@ -67,7 +66,7 @@ def _request_fixture(host: str) -> dict:
 
 
 def _hide_host(text: str, host: str) -> str:
-    # Error messages of requests contain the URL of the charger.
+    # Error messages contain the address of the charger.
     return text.replace(host, "**REDACTED**")
 
 
@@ -80,7 +79,8 @@ async def async_get_config_entry_diagnostics(
     # answer of the charger (or the error).
     coordinator = getattr(entry, "runtime_data", None)
     host = entry.data[CONF_HOST]
-    fixture = await hass.async_add_executor_job(_request_fixture, host)
+    api = coordinator.api if coordinator else create_api(hass, host)
+    fixture = await _async_request_fixture(api)
     if "error" in fixture:
         fixture["error"] = _hide_host(fixture["error"], host)
     if coordinator is None:
