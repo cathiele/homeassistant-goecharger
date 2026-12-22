@@ -9,11 +9,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import slugify
 
-from aiogoecharger import CableLockMode, StopMode
+from aiogoecharger import ApiVersion, CableLockMode, StopMode
 
 from .const import CONF_CHARGERS, CONF_NAME, DOMAIN
 from .coordinator import GoeChargerConfigEntry, GoeChargerCoordinator
-from .entity import GoeChargerEntity
+from .entity import GoeChargerEntity, async_remove_unsupported
 from .status import CABLE_LOCK_MODE, STOP_MODE
 
 # One write at a time per platform: the charger handles one request at a time.
@@ -44,6 +44,8 @@ class GoeChargerSelectDescription(SelectEntityDescription):
     values: dict[str, Any]
     # Option -> value in the charger's status
     states: dict[str, Any]
+    # Only with the API v1 (the API v2 has no stop mode)
+    v1_only: bool = False
 
 
 SELECTS = (
@@ -66,14 +68,20 @@ SELECTS = (
         # Texts of the stop mode sensor
         states={option: STOP_MODE[mode] for option, mode in STOP_MODES.items()},
         options=list(STOP_MODES),
+        v1_only=True,
     ),
 )
+
+
+def _supported(coordinator: GoeChargerCoordinator, description) -> bool:
+    return not (description.v1_only and coordinator.api.api_version is ApiVersion.V2)
 
 
 def _create_selects(coordinator: GoeChargerCoordinator, chargerName: str):
     return [
         GoeChargerSelect(coordinator, chargerName, description)
         for description in SELECTS
+        if _supported(coordinator, description)
     ]
 
 
@@ -83,6 +91,13 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the selects of a charger set up in the UI."""
+    # Remove selects the API of the charger does not support
+    async_remove_unsupported(
+        hass,
+        "select",
+        config_entry.data[CONF_NAME],
+        [d.key for d in SELECTS if not _supported(config_entry.runtime_data, d)],
+    )
     async_add_entities(
         _create_selects(config_entry.runtime_data, config_entry.data[CONF_NAME])
     )

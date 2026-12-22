@@ -20,7 +20,7 @@ from custom_components.goecharger.diagnostics import (
     async_get_config_entry_diagnostics,
 )
 
-from .conftest import FIXTURES, charger_error, load_status
+from .conftest import charger_error, FIXTURES, load_status
 from .const import (
     CHARGER_HOST,
     CHARGER_NAME,
@@ -212,3 +212,23 @@ async def test_diagnostics_entry_not_loaded(
     assert "Connection refused" in result["fixture"]["error"]
     assert CHARGER_HOST not in json.dumps(result)
     assert result["entry"]["host"] == REDACTED
+
+
+def test_anonymize_personal_data_in_lists() -> None:
+    """MAC addresses, URLs and IPs inside lists and objects are hidden too."""
+    from custom_components.goecharger.diagnostics import anonymize_any_status
+
+    result = anonymize_any_status(
+        {
+            "wpb": ["aa:bb:cc:dd:ee:ff"],
+            "xyz": [{"url": "https://example.invalid/x"}],
+            "abc": {"ip": "192.0.2.1"},
+            "pha": [False, True],
+            "cll": {"currentLimitMax": 16},
+        }
+    )
+    assert result["wpb"] == REDACTED
+    assert result["xyz"] == REDACTED
+    assert result["abc"] == REDACTED
+    assert result["pha"] == [False, True]
+    assert result["cll"] == {"currentLimitMax": 16}

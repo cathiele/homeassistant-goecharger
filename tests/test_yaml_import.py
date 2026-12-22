@@ -62,6 +62,8 @@ async def test_import(hass: HomeAssistant, mock_charger) -> None:
     assert entry.data == {
         **MOCK_CONFIG_ENTRY_DATA,
         CONF_MAX_CURRENT_LIMIT: 32,
+        # Imported from configuration.yaml: API v1, as before
+        "api_version": "v1",
     }
     # Same entity IDs as before, now with a device.
     entity = er.async_get(hass).async_get(f"sensor.goecharger_{CHARGER_NAME}_car_status")
@@ -250,7 +252,16 @@ def test_issue_translations(language: str) -> None:
         "deprecated_yaml",
         "yaml_import_cannot_connect",
         "yaml_import_already_configured",
+        "api_v2_available",
+        "api_not_available",
     }
+    for key, names in (
+        ("api_v2_available", {"charger_name"}),
+        ("api_not_available", {"charger_name", "api", "other_api"}),
+    ):
+        step = issues[key]["fix_flow"]["step"]["init"]
+        assert placeholders(issues[key]["title"]) <= names
+        assert placeholders(step["description"]) == names
     assert placeholders(issues["deprecated_yaml"]["description"]) == set()
     for key in ("yaml_import_cannot_connect", "yaml_import_already_configured"):
         assert placeholders(issues[key]["description"]) == {"charger_name", "host"}

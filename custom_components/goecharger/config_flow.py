@@ -13,8 +13,14 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
 )
 
-from .coordinator import async_get_sensor_values, create_api
+from .coordinator import api_version_of, async_get_sensor_values, create_api
 from .const import (
+    API_AUTO,
+    API_V1,
+    API_V2,
+    CONF_API_VERSION,
+    DEFAULT_API_VERSION,
+    EXISTING_ENTRY_API_VERSION,
     DOMAIN,
     CONF_NAME,
     CONF_CORRECTION_FACTOR,
@@ -37,12 +43,21 @@ MAX_CURRENT_LIMIT_SELECTOR = SelectSelector(
     )
 )
 
+API_VERSION_SELECTOR = SelectSelector(
+    SelectSelectorConfig(
+        options=[API_AUTO, API_V1, API_V2],
+        mode=SelectSelectorMode.DROPDOWN,
+        translation_key=CONF_API_VERSION,
+    )
+)
+
 SETTINGS_SCHEMA = {
     vol.Optional(CONF_SCAN_INTERVAL, default=20): int,
     vol.Required(CONF_CORRECTION_FACTOR, default="1.0"): str,
     vol.Required(
         CONF_MAX_CURRENT_LIMIT, default=str(DEFAULT_MAX_CURRENT_LIMIT)
     ): MAX_CURRENT_LIMIT_SELECTOR,
+    vol.Required(CONF_API_VERSION, default=DEFAULT_API_VERSION): API_VERSION_SELECTOR,
 }
 
 
@@ -55,11 +70,25 @@ class CannotConnect(Exception):
     """The charger could not be reached."""
 
 
-async def _async_request_serial_number(hass, host):
+class ApiNotSupported(Exception):
+    """The charger answers, but not with the chosen API."""
+
+
+async def _async_request_serial_number(hass, host, api_setting=API_V1):
     """Return the serial number of the charger at host."""
     try:
-        status = await async_get_sensor_values(create_api(hass, host))
+        status = await async_get_sensor_values(
+            create_api(hass, host, api_version_of(api_setting))
+        )
     except (GoeChargerError, ValueError) as err:
+        if api_setting != API_AUTO:
+            # Does the charger answer with the other API?
+            try:
+                await async_get_sensor_values(create_api(hass, host))
+            except (GoeChargerError, ValueError):
+                pass
+            else:
+                raise ApiNotSupported from err
         raise CannotConnect from err
     if status["car_status"] == "unknown":
         raise CannotConnect
@@ -82,8 +111,10 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             else:
                 try:
                     serial = await _async_request_serial_number(
-                        self.hass, info[CONF_HOST]
+                        self.hass, info[CONF_HOST], info[CONF_API_VERSION]
                     )
+                except ApiNotSupported:
+                    errors[CONF_API_VERSION] = "api_not_supported"
                 except CannotConnect:
                     errors["base"] = "cannot_connect"
                 else:
@@ -125,7 +156,12 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             self._abort_if_unique_id_configured()
         return self.async_create_entry(
             title=import_data[CONF_NAME],
-            data={**import_data, CONF_MAX_CURRENT_LIMIT: DEFAULT_MAX_CURRENT_LIMIT},
+            data={
+                **import_data,
+                CONF_MAX_CURRENT_LIMIT: DEFAULT_MAX_CURRENT_LIMIT,
+                # Imported from configuration.yaml: API v1, as before
+                CONF_API_VERSION: API_V1,
+            },
         )
 
     async def async_step_reconfigure(self, info=None):
@@ -138,8 +174,10 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         if info is not None:
             try:
                 serial = await _async_request_serial_number(
-                    self.hass, info[CONF_HOST]
+                    self.hass, info[CONF_HOST], info[CONF_API_VERSION]
                 )
+            except ApiNotSupported:
+                errors[CONF_API_VERSION] = "api_not_supported"
             except CannotConnect:
                 errors["base"] = "cannot_connect"
             else:
@@ -153,6 +191,9 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             **entry.data,
             CONF_MAX_CURRENT_LIMIT: str(
                 entry.data.get(CONF_MAX_CURRENT_LIMIT, DEFAULT_MAX_CURRENT_LIMIT)
+            ),
+            CONF_API_VERSION: entry.data.get(
+                CONF_API_VERSION, EXISTING_ENTRY_API_VERSION
             ),
         }
         return self.async_show_form(

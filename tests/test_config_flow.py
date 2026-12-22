@@ -44,7 +44,10 @@ async def test_user_flow_creates_entry(hass: HomeAssistant, mock_charger) -> Non
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == CHARGER_NAME
     # 32 A unless the user limits it to 16 A.
-    assert result["data"] == {**MOCK_CONFIG_ENTRY_DATA, CONF_MAX_CURRENT_LIMIT: 32}
+    # 32 A and the API v2 if the charger has it, unless the user chooses.
+    assert result["data"] == {
+        **MOCK_CONFIG_ENTRY_DATA, CONF_MAX_CURRENT_LIMIT: 32, "api_version": "auto"
+    }
     assert result["result"].unique_id == SERIAL
 
 
@@ -187,6 +190,7 @@ RECONFIGURE_INPUT = {
     CONF_SCAN_INTERVAL: 30,
     "correction_factor": "1.1",
     CONF_MAX_CURRENT_LIMIT: "16",
+    "api_version": "v1",
 }
 
 

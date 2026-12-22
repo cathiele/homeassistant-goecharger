@@ -8,11 +8,19 @@ from aiogoecharger import ApiVersion, GoeCharger, GoeChargerError
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import (
+    API_AUTO,
+    API_V1,
+    API_V2,
+    CONF_API_VERSION,
+    DOMAIN,
+    EXISTING_ENTRY_API_VERSION,
+)
 from .status import UNKNOWN, to_sensor_values
 
 _LOGGER = logging.getLogger(__name__)
@@ -24,14 +32,31 @@ DEFAULT_UPDATE_INTERVAL = timedelta(seconds=20)
 MAX_RECORDED_WRITES = 10
 
 
-def create_api(hass: HomeAssistant, host: str) -> GoeCharger:
+def api_version_of(setting: str | None) -> ApiVersion | None:
+    """Return the API version for the setting; None = detect."""
+    return {API_V1: ApiVersion.V1, API_V2: ApiVersion.V2}.get(
+        setting or EXISTING_ENTRY_API_VERSION
+    )
+
+
+OTHER_API = {API_V1: API_V2, API_V2: API_V1}
+
+
+def api_issue_id(entry_id: str) -> str:
+    """Return the ID of the issue "the chosen API does not answer"."""
+    return f"api_not_available_{entry_id}"
+
+
+def create_api(
+    hass: HomeAssistant, host: str, api_version: ApiVersion | None = None
+) -> GoeCharger:
     """Return the client of the charger at host.
 
-    The local HTTP API v1 is used, as before; it uses the HTTP session of
-    Home Assistant.
+    api_version None: the API version is detected (API v2 if the charger has it).
+    It uses the HTTP session of Home Assistant.
     """
     return GoeCharger(
-        host, session=async_get_clientsession(hass), api_version=ApiVersion.V1
+        host, session=async_get_clientsession(hass), api_version=api_version
     )
 
 
@@ -52,9 +77,11 @@ class RecordingGoeCharger:
     the diagnostics.
     """
 
-    def __init__(self, hass: HomeAssistant, host: str) -> None:
+    def __init__(
+        self, hass: HomeAssistant, host: str, api_version: ApiVersion | None = None
+    ) -> None:
         """Initialize the client."""
-        self._api = create_api(hass, host)
+        self._api = create_api(hass, host, api_version)
         self.writes = deque(maxlen=MAX_RECORDED_WRITES)
 
     def __getattr__(self, name):
@@ -119,12 +146,54 @@ class GoeChargerCoordinator(DataUpdateCoordinator):
         )
         self.charger_name = charger_name
         self.api = api
+        # The other API was already tried since the last successful update
+        self._other_api_checked = False
+
+    async def _async_check_other_api(self) -> None:
+        """Tell the user if the charger only answers with the other API.
+
+        E.g. the API v1 is chosen, but only the API v2 is enabled in the
+        go-e app. Tried once per series of failed updates.
+        """
+        entry = self.config_entry
+        if entry is None or self._other_api_checked:
+            return
+        self._other_api_checked = True
+        setting = entry.data.get(CONF_API_VERSION, EXISTING_ENTRY_API_VERSION)
+        others = [OTHER_API[setting]] if setting in OTHER_API else [API_V1, API_V2]
+        for other in others:
+            try:
+                await async_get_sensor_values(
+                    create_api(self.hass, entry.data["host"], api_version_of(other))
+                )
+            except (GoeChargerError, ValueError):
+                continue
+            if setting == API_AUTO:
+                # Automatic: detect the API again
+                self.hass.config_entries.async_schedule_reload(entry.entry_id)
+                return
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                api_issue_id(entry.entry_id),
+                is_fixable=True,
+                severity=ir.IssueSeverity.ERROR,
+                translation_key="api_not_available",
+                translation_placeholders={
+                    "charger_name": self.charger_name,
+                    "api": setting,
+                    "other_api": other,
+                },
+                data={"entry_id": entry.entry_id, "api_version": other},
+            )
+            return
 
     async def _async_update_data(self) -> dict:
         """Fetch the status from the charger."""
         try:
             status = await async_get_sensor_values(self.api)
         except GoeChargerError as err:
+            await self._async_check_other_api()
             raise UpdateFailed(
                 translation_domain=DOMAIN,
                 translation_key="communication_error",
@@ -141,6 +210,12 @@ class GoeChargerCoordinator(DataUpdateCoordinator):
                 translation_key="no_status",
                 translation_placeholders={"charger_name": self.charger_name},
             )
+        if self.config_entry is not None:
+            # The API answers (again)
+            ir.async_delete_issue(
+                self.hass, DOMAIN, api_issue_id(self.config_entry.entry_id)
+            )
+        self._other_api_checked = False
         return status
 
 

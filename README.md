@@ -3,7 +3,7 @@
 [![hacs_badge](https://img.shields.io/badge/HACS-Default-orange.svg)](https://github.com/custom-components/hacs)
 [![Validate with hassfest](https://github.com/cathiele/homeassistant-goecharger/actions/workflows/hassfest.yaml/badge.svg?branch=main)](https://github.com/cathiele/homeassistant-goecharger/actions/workflows/hassfest.yaml)
 
-Monitor and control a [go-eCharger](https://go-e.com) wallbox from Home Assistant. The integration talks to the charger in your local network (HTTP API v1) – no cloud account needed.
+Monitor and control a [go-eCharger](https://go-e.com) wallbox from Home Assistant. The integration talks to the charger in your local network (HTTP API v1 or v2) – no cloud account needed.
 
 - [Features](#features)
 - [Supported chargers](#supported-chargers)
@@ -29,13 +29,13 @@ Monitor and control a [go-eCharger](https://go-e.com) wallbox from Home Assistan
 
 ## Supported chargers
 
-go-eCharger models with the **local HTTP API v1**, e.g. go-eCharger HOME+ / HOMEfix (hardware v2, v3, v4) and Gemini.
+go-eCharger models with the **local HTTP API v1 or v2**, e.g. go-eCharger HOME+ / HOMEfix (hardware v2, v3, v4) and Gemini. The API v2 needs hardware v3 or newer.
 
-On newer firmware the API v1 is disabled by default: enable the **local HTTP API v1** in the go-e app (settings of the charger) before adding the charger.
+On newer firmware the local APIs can be disabled: enable the **local HTTP API** (v1, v2 or both) in the go-e app (settings of the charger) before adding the charger. See [API v1 and API v2](#api-v1-and-api-v2).
 
 Tested with real data of hardware v3 / firmware 60.6 (see [tests/fixtures](tests/fixtures/README.md)). Recordings of other models are welcome, see [Opening an issue](#opening-an-issue).
 
-Not supported: features that only exist in the API v2 (e.g. switching between 1 and 3 phases), the go-e cloud.
+Not supported (yet): features that only exist in the API v2 (e.g. switching between 1 and 3 phases), the go-e cloud.
 
 ## Installation
 
@@ -72,10 +72,31 @@ Settings → Devices & services → **Add integration** → **go-eCharger**. Add
 | Poll interval | How often the status is read, in seconds (default 20, minimum 10). |
 | Correction factor | Factor for the "corrected" energy sensors, e.g. `1.05` if the charger measures 5 % too little. `1.0` = no correction. |
 | Highest current of the charger | **16 A (11 kW)** or **32 A (22 kW)**. The charger does not report its model, so the default is 32 A. Choose 16 A for an 11 kW charger: the entities then do not offer more than 16 A. |
+| API of the charger | **Automatic** (default): the API v2 if the charger has it, otherwise the API v1. **API v1** or **API v2**: always this API. Chargers added before this setting existed use the API v1 until you change it. See [API v1 and API v2](#api-v1-and-api-v2). |
+
+Each charger has its own setting: e.g. an old charger with the API v1 and a new one with the API v2 can be used at the same time.
+
+### API v1 and API v2
+
+The go-eCharger has two local HTTP APIs. Enable the one you use in the go-e app (settings of the charger → API).
+
+| | API v1 | API v2 |
+|---|---|---|
+| Chargers | all (hardware v2, v3, v4, Gemini) | hardware v3 and newer, firmware 051 and newer |
+| Temperatures with firmware 60.x | not sent (unknown) | sent |
+| Values | current in 0.1 A, power in 0.1 kW | current in A, power in W (more decimals) |
+| Stop mode | select `stop_mode` | no select: see [Charge limit](#charge-limit) |
+| Allow charging | `alw` (allowed or not) | force state `frc`: off, or neutral (the charger decides, e.g. with its schedule or eco mode) |
+
+Change the API: Settings → Devices & services → go-eCharger → ⋮ → **Reconfigure** → API of the charger.
+
+Messages in Settings → System → **Repairs**:
+- **The charger also has the API v2:** a charger set up before this setting existed uses the API v1 and also answers with the API v2. Choose **Automatic (API v2)** or **Keep the API v1**, or ignore the message (the charger stays on the API v1).
+- **The API … does not answer:** the chosen API does not answer, but the other one does, e.g. the API v1 was disabled in the go-e app. Enable it again in the go-e app (the message then disappears by itself), or switch to the other API. With **Automatic**, the API is detected again without a message.
 
 ### Changing the settings
 
-Settings → Devices & services → go-eCharger → ⋮ next to the charger → **Reconfigure**: host, poll interval, correction factor and highest current. The name cannot be changed.
+Settings → Devices & services → go-eCharger → ⋮ next to the charger → **Reconfigure**: host, poll interval, correction factor, highest current and API. The name cannot be changed.
 
 ### configuration.yaml (deprecated)
 
@@ -108,8 +129,8 @@ Each charger is a device with these entities. `<name>` is the name of the charge
 | `switch.goecharger_<name>_allow_charging` | Charging allowed. Off stops charging. |
 | `number.goecharger_<name>_max_current` | Max current for charging, 6 A up to the lowest of: absolute max current, current coding of the connected cable, 16 A with the 16 A adapter. Not written to the charger's flash memory, so it can be changed often (e.g. for solar charging). |
 | `number.goecharger_<name>_absolute_max_current` | Absolute max current (configuration), 6 A up to the highest current of the charger. The max current cannot be set higher. |
-| `number.goecharger_<name>_charge_limit` | Charge limit in kWh (0.1 kWh steps), `0` = no limit. Only stops charging with the stop mode "Stop when the charge limit is reached". |
-| `select.goecharger_<name>_stop_mode` | Stop mode: `manual` or `kwh_based` (stop when the charge limit is reached). |
+| `number.goecharger_<name>_charge_limit` | Charge limit in kWh (0.1 kWh steps), `0` = no limit. See [Charge limit](#charge-limit). |
+| `select.goecharger_<name>_stop_mode` | Stop mode: `manual` or `kwh_based` (stop when the charge limit is reached). API v1 only. |
 | `select.goecharger_<name>_cable_lock_mode` | Cable lock mode (configuration): `unlock_car_first` (locked while a car is connected), `automatic` (unlock when charging is finished), `locked` (always locked). |
 
 ### Sensors
@@ -141,6 +162,22 @@ Diagnostic sensors (shown under "Diagnostic" on the device page): phases before 
 For new chargers, the phases before and after the contactor, the single temperatures, `firmware`, `serial_number`, `wifi_ssid`, `wifi_enabled` and the time zone offsets are disabled; enable them on the device page if needed (firmware and serial number are also shown in the device info).
 
 While a charger is not reachable, its entities are `unavailable`.
+
+### Charge limit
+
+Charging stops when the car has charged this energy in the current session (sensor `current_session_charged_energy`).
+
+**API v1:** two settings.
+1. Set the charge limit, e.g. 15 kWh.
+2. Set the stop mode to `kwh_based`.
+
+With the stop mode `manual`, the charger keeps the charge limit but does not stop.
+
+**API v2:** one setting. There is no stop mode: the charger stops as soon as a charge limit is set.
+- Charge limit 15 kWh: stops after 15 kWh.
+- Charge limit `0`: no limit (same as `manual` with the API v1).
+
+The sensor `stop_mode` shows `kWh based` while a charge limit is set, `manual` without.
 
 ## Actions
 
@@ -234,10 +271,10 @@ The status of each charger is read every 20 seconds (see Poll interval under [Co
 
 ## Known limitations
 
-- Only the local HTTP API v1 is used (see [Supported chargers](#supported-chargers)).
+- With the API v2, settings that only exist in the API v2 (e.g. switching between 1 and 3 phases) are not available yet.
 - The charger does not report whether it is an 11 kW or a 22 kW model: set the highest current yourself (see [Configuration](#configuration)).
 - Hardware v2 with firmware 042: the max current set by the integration may not be shown by the charger ([#84](https://github.com/cathiele/homeassistant-goecharger/issues/84)).
-- Chargers with firmware 60.x (hardware v3 and v4) send no temperature via the API v1: the temperature sensors are unknown.
+- Chargers with firmware 60.x (hardware v3 and v4) send no temperature via the API v1: the temperature sensors are unknown. Use the API v2 to get them.
 - The charge limit set by the integration may not be shown in the go-e app ([#78](https://github.com/cathiele/homeassistant-goecharger/issues/78)).
 
 ## Troubleshooting and reporting issues
