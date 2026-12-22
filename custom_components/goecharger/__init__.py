@@ -261,7 +261,8 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
         for name in names:
             coordinator = coordinators.get(name)
             if coordinator is not None:
-                await coordinator.async_request_refresh()
+                # Not debounced: the new setting is shown at once.
+                await coordinator.async_refresh()
 
     def resolve_value(value, attribute, convert):
         """Return a service value given as number, numeric string or entity ID."""
