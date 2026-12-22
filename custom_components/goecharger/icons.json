@@ -101,6 +101,9 @@
             },
             "post_contactor_l3": {
                 "default": "mdi:sine-wave"
+            },
+            "charging_reason": {
+                "default": "mdi:help-circle-outline"
             }
         },
         "switch": {

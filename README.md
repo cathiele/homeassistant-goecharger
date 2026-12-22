@@ -25,6 +25,7 @@ Monitor and control a [go-eCharger](https://go-e.com) wallbox from Home Assistan
 - With the API v2: restart the charger
 - With the API v2: switch between 1 and 3 phases
 - With the API v2: force charging on or off
+- With the API v2: see why the charger charges or not
 - Several chargers, each as its own device
 - Correction factor for older chargers that measure the voltage and energy 5–10 % too low
 - Diagnostics download for bug reports
@@ -95,6 +96,7 @@ The go-eCharger has two local HTTP APIs. Enable the one you use in the go-e app 
 | Restart | – | button `restart` |
 | Phase switching | – | select `phase_mode` |
 | Force charging | – | select `force_state` |
+| Charging reason | – | sensor `charging_reason` |
 
 Change the API: Settings → Devices & services → go-eCharger → ⋮ → **Reconfigure** → API of the charger.
 
@@ -167,6 +169,7 @@ Each charger is a device with these entities. `<name>` is the name of the charge
 | `cable_lock_mode` | Cable lock mode setting: `0`, `1`, `2` (see the select) | |
 | `charger_access` | Access control: `free`, `rfid/app`, `cost based / automatic` | |
 | `unlocked_by_card` | Number of the RFID card used | |
+| `charging_reason` | Why the charger charges or not, e.g. `pv_surplus`, `force_state_off`, `energy_limit` (charge limit reached), `scheduler`. API v2 only. | |
 
 Diagnostic sensors (shown under "Diagnostic" on the device page): phases before and after the contactor (`pre_contactor_l1` … `post_contactor_l3`), temperatures of the single sensors (`charger_temp0` … `charger_temp3`), `adapter`, `wifi`, `wifi_enabled`, `wifi_ssid`, `firmware`, `serial_number`, `timezone_offset`, `timezone_dst_offset`.
 

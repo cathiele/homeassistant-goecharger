@@ -23,6 +23,45 @@ FORCE_STATES = {
     "on": ForceState.ON,
 }
 
+# modelStatus: why the charger charges or not
+# (https://github.com/goecharger/go-eCharger-API-v2, API_KEYS_FIRMWARE/apikeys-en.md)
+CHARGING_REASONS = {
+    0: "no_charge_ctrl_data",
+    1: "overtemperature",
+    2: "access_control_wait",
+    3: "force_state_on",
+    4: "force_state_off",
+    5: "scheduler",
+    6: "energy_limit",
+    7: "awattar_price_low",
+    8: "automatic_stop_test_charge",
+    9: "automatic_stop_not_enough_time",
+    10: "automatic_stop",
+    11: "automatic_stop_no_clock",
+    12: "pv_surplus",
+    13: "fallback_go_e_default",
+    14: "fallback_go_e_scheduler",
+    15: "fallback_default",
+    16: "fallback_go_e_awattar",
+    17: "fallback_awattar",
+    18: "fallback_automatic_stop",
+    19: "car_compatibility_keep_alive",
+    20: "charge_pause_not_allowed",
+    22: "simulate_unplugging",
+    23: "phase_switch",
+    24: "min_pause_duration",
+    26: "error",
+    27: "load_management",
+    28: "ocpp",
+    29: "reconnect_delay",
+    30: "adapter_blocking",
+    31: "underfrequency_control",
+    32: "unbalanced_load",
+    33: "discharging_pv_battery",
+    34: "grid_monitoring",
+    35: "ocpp_fallback",
+}
+
 
 def _option(options: dict, value) -> str | None:
     return next((option for option, item in options.items() if item == value), None)
@@ -33,4 +72,5 @@ def v2_values(status: ChargerStatus) -> dict:
     return {
         "phase_mode": _option(PHASE_MODES, status.phase_mode),
         "force_state": _option(FORCE_STATES, status.force_state),
+        "charging_reason": CHARGING_REASONS.get(status.charging_reason),
     }

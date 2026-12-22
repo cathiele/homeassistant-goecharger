@@ -21,7 +21,8 @@ from homeassistant.components.sensor import (
 
 
 from .const import CONF_CHARGERS, DOMAIN, CONF_NAME, CONF_CORRECTION_FACTOR
-from .entity import GoeChargerEntity
+from .entity import GoeChargerEntity, async_remove_unsupported
+from .v2 import CHARGING_REASONS
 from .status import (
     ACCESS_CONTROL,
     ADAPTER,
@@ -123,6 +124,7 @@ _sensorStateClass = {
 }
 
 _sensorDeviceClass = {
+    'charging_reason': SensorDeviceClass.ENUM,
     'car_status': SensorDeviceClass.ENUM,
     'charger_err': SensorDeviceClass.ENUM,
     'charger_access': SensorDeviceClass.ENUM,
@@ -161,6 +163,7 @@ _sensorDeviceClass = {
 
 # Possible states of the ENUM sensors, plus the value for an unknown code.
 _sensorOptions = {
+    'charging_reason': list(CHARGING_REASONS.values()),
     'car_status': [*CAR_STATUS.values(), UNKNOWN],
     'charger_err': [*CHARGER_ERROR.values(), UNKNOWN_ERROR],
     'charger_access': [*ACCESS_CONTROL.values(), UNKNOWN],
@@ -268,10 +271,15 @@ _sensors = [
 ]
 
 
+# Only with the API v2 (added to the status by the coordinator)
+_v2Sensors = ['charging_reason']
+
+
 def _create_sensors_for_charger(chargerName, coordinator, correctionFactor):
     entities = []
 
-    for sensor in _sensors:
+    data = coordinator.data or {}
+    for sensor in [*_sensors, *(s for s in _v2Sensors if s in data)]:
 
         _LOGGER.debug(f"adding Sensor: {sensor} for charger {chargerName}")
         sensorUnit = _sensorUnits.get(sensor).get('unit') if _sensorUnits.get(sensor) else None
@@ -307,6 +315,11 @@ async def async_setup_entry(
 
     _LOGGER.debug(f"charger name: '{chargerName}'")
     _LOGGER.debug(f"config: '{config}'")
+    # Remove sensors the API of the charger does not support
+    data = config_entry.runtime_data.data or {}
+    async_remove_unsupported(
+        hass, "sensor", chargerName, [s for s in _v2Sensors if s not in data]
+    )
     async_add_entities(
         _create_sensors_for_charger(chargerName, config_entry.runtime_data, correctionFactor)
     )
