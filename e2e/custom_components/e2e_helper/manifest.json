@@ -1,0 +1,10 @@
+{
+  "domain": "e2e_helper",
+  "name": "End-to-end test helper",
+  "codeowners": [],
+  "dependencies": [],
+  "documentation": "https://github.com/cathiele/homeassistant-goecharger",
+  "iot_class": "local_polling",
+  "requirements": [],
+  "version": "1.0.0"
+}

@@ -1,0 +1,617 @@
+"""End-to-end scenarios, driven like the UI (REST and WebSocket API).
+
+Two simulated chargers:
+- go-e-apiv1: 127.0.0.1:8701, API v1 only (old charger)
+- go-e-apiv2: 127.0.0.1:8702, API v1 and v2
+
+Usage: python scenarios.py STEP   (run.sh runs the steps in order and
+restarts Home Assistant between some of them)
+"""
+
+import asyncio
+import json
+import os
+import sys
+from pathlib import Path
+
+from ha import HA, check, run, sim, token
+
+APIV1 = {"name": "go-e-apiv1", "port": 8701, "p": "goecharger_go_e_apiv1"}
+APIV2 = {"name": "go-e-apiv2", "port": 8702, "p": "goecharger_go_e_apiv2"}
+SETTINGS = {"scan_interval": 10, "correction_factor": "1.0", "max_current_limit": "16"}
+PRIVATE = ["SIM-SSID", "Simulated-Garage", "Card-Alice", "10.9.8.7", "SIMTOKEN", "98701", "98702"]
+FINISHED = "charging finished, vehicle still connected"
+SNAPSHOT = Path(os.environ.get("WORK", "/tmp")) / "e2e-snapshot.json"
+
+
+def title(text):
+    print(f"\n== {text} ==", flush=True)
+
+
+# --- helpers -------------------------------------------------------------
+
+async def add(ha, charger, api):
+    _, r = await ha.post("/api/config/config_entries/flow", {"handler": "goecharger"})
+    _, r = await ha.post(f"/api/config/config_entries/flow/{r['flow_id']}", {
+        **SETTINGS, "host": f"127.0.0.1:{charger['port']}", "name": charger["name"],
+        "api_version": api})
+    return r
+
+
+async def reconfigure(ha, entry_id, **changes):
+    _, r = await ha.post("/api/config/config_entries/flow",
+                         {"handler": "goecharger", "entry_id": entry_id})
+    # the form shows the current values as suggested values
+    current = {f["name"]: (f.get("description") or {}).get("suggested_value", f.get("default"))
+               for f in r["data_schema"]}
+    _, result = await ha.post(f"/api/config/config_entries/flow/{r['flow_id']}",
+                              {**{k: v for k, v in current.items() if v is not None}, **changes})
+    return current, result
+
+
+async def fix(ha, issue_id, step):
+    _, r = await ha.post("/api/repairs/issues/fix", {"handler": "goecharger", "issue_id": issue_id})
+    if r.get("type") != "menu":
+        return r
+    options = r["menu_options"]
+    _, r = await ha.post(f"/api/repairs/issues/fix/{r['flow_id']}", {"next_step_id": step})
+    r["_menu"] = options
+    return r
+
+
+async def entry(ha, charger):
+    return (await ha.entries()).get(charger["name"])
+
+
+async def diagnostics(ha, entry_id):
+    status, d = await ha.get(f"/api/diagnostics/config_entry/{entry_id}")
+    return d.get("data", {}) if status == 200 else {"_status": status}
+
+
+async def api_of(ha, charger):
+    e = await entry(ha, charger)
+    return (await diagnostics(ha, e["entry_id"])).get("api_version") if e else None
+
+
+async def wait_api(ha, charger, api, timeout=40):
+    async def ok():
+        return await api_of(ha, charger) == api
+    return await ha.wait(ok, timeout, what=f"{charger['name']} API {api}")
+
+
+async def wait_loaded(ha, charger, timeout=40):
+    async def ok():
+        e = await entry(ha, charger)
+        return e is not None and e["state"] == "loaded"
+    return await ha.wait(ok, timeout, what=f"{charger['name']} loaded")
+
+
+async def wait_value(ha, entity, expected, timeout=30, refresh=True):
+    async def ok():
+        return await ha.value(entity) == expected
+    return await ha.wait(ok, timeout, 0.5, what=f"{entity} = {expected}", refresh=refresh)
+
+
+async def wait_num(ha, entity, expected, timeout=30):
+    async def ok():
+        return await num(ha, entity) == expected
+    return await ha.wait(ok, timeout, 0.5, what=f"{entity} = {expected}")
+
+
+async def num(ha, entity):
+    try:
+        return float(await ha.value(entity))
+    except (TypeError, ValueError):
+        return None
+
+
+async def entities_of(ha, entry_id):
+    items = await ha.call({"type": "config/entity_registry/list"})
+    return sorted(e["entity_id"] for e in items if e["config_entry_id"] == entry_id)
+
+
+async def devices_of(ha, entry_id):
+    items = await ha.call({"type": "config/device_registry/list"})
+    return [d["id"] for d in items if entry_id in d["config_entries"]]
+
+
+async def status_of(ha, charger):
+    """Values of all sensors, also those disabled by default (diagnostics)."""
+    e = await entry(ha, charger)
+    return (await diagnostics(ha, e["entry_id"])).get("status", {})
+
+
+async def refresh(ha, charger):
+    await ha.refresh()
+
+
+async def setv(ha, entity, value):
+    domain = entity.split(".")[0]
+    if domain == "number":
+        return (await ha.service("number", "set_value", {"entity_id": entity, "value": value}))[0]
+    if domain == "select":
+        return (await ha.service("select", "select_option", {"entity_id": entity, "option": value}))[0]
+    return (await ha.service("switch", f"turn_{value}", {"entity_id": entity}))[0]
+
+
+def near(a, b, tolerance):
+    return a is not None and b is not None and abs(a - b) <= tolerance
+
+
+async def remove(ha, charger):
+    e = await entry(ha, charger)
+    entry_id = e["entry_id"]
+    await ha.s.delete(f"http://127.0.0.1:8123/api/config/config_entries/entry/{entry_id}",
+                      headers=ha.h)
+    await asyncio.sleep(1)
+    check(await entry(ha, charger) is None, f"{charger['name']}: removed")
+    check(await entities_of(ha, entry_id) == [], f"{charger['name']}: entities removed")
+    check(await devices_of(ha, entry_id) == [], f"{charger['name']}: device removed")
+    check(await ha.value(f"sensor.{charger['p']}_car_status") is None, f"{charger['name']}: no state")
+    check(not [i for i in await ha.issues() if entry_id in i], f"{charger['name']}: no repair left")
+    return entry_id
+
+
+# --- charging: the same for both APIs ------------------------------------
+
+
+async def charging(ha, s, charger, api):
+    """Charging, currents, phases, on/off, cable lock, charge limit, actions."""
+    p, port, name = charger["p"], charger["port"], charger["name"]
+    tag = f"{name} via API {api}"
+    await sim(s, port, plug=1, phases=3, reject="")
+    await setv(ha, f"switch.{p}_allow_charging", "on")
+    await setv(ha, f"number.{p}_charge_limit", 0)
+    if api == "v1":
+        await setv(ha, f"select.{p}_stop_mode", "manual")
+    await setv(ha, f"number.{p}_max_current", 6)
+    await refresh(ha, charger)
+
+    title(f"{tag}: charging on 3 phases")
+    check(await ha.value(f"sensor.{p}_car_status") == "charging", f"{tag}: car status charging")
+    status = await status_of(ha, charger)
+    for n in (1, 2, 3):
+        check(await num(ha, f"sensor.{p}_i_l{n}") == 6, f"{tag}: current L{n} 6 A")
+        check(status.get(f"post_contactor_l{n}") == "on", f"{tag}: phase L{n} on")
+    check(near(await num(ha, f"sensor.{p}_p_all"), 3 * 230 * 6 * 0.95 / 1000, 0.02),
+          f"{tag}: power {await ha.value(f'sensor.{p}_p_all')} kW (3 x 230 V x 6 A x 0.95)")
+    check(await num(ha, f"sensor.{p}_u_l1") == 230, f"{tag}: voltage 230 V")
+
+    title(f"{tag}: max current 6 A -> 10 A -> 16 A")
+    for amps in (10, 16):
+        check(await setv(ha, f"number.{p}_max_current", amps) == 200, f"{tag}: set {amps} A")
+        check((await sim(s, port))["amp"] == amps, f"{tag}: charger amp {amps}")
+        check(await num(ha, f"sensor.{p}_charger_max_current") == amps, f"{tag}: sensor {amps} A")
+        check(await num(ha, f"number.{p}_max_current") == amps, f"{tag}: number {amps} A")
+        check(await num(ha, f"sensor.{p}_i_l1") == amps, f"{tag}: car draws {amps} A")
+        check(near(await num(ha, f"sensor.{p}_p_all"), 3 * 230 * amps * 0.95 / 1000, 0.02),
+              f"{tag}: power {await ha.value(f'sensor.{p}_p_all')} kW at {amps} A")
+    state = await ha.state(f"number.{p}_max_current")
+    check(state["attributes"]["max"] == 16, f"{tag}: max current at most 16 A (16 A charger)")
+    check(await setv(ha, f"number.{p}_max_current", 17) != 200, f"{tag}: 17 A refused")
+    check((await sim(s, port))["amp"] == 16, f"{tag}: charger keeps 16 A")
+
+    title(f"{tag}: absolute max current limits the max current")
+    check(await setv(ha, f"number.{p}_absolute_max_current", 10) == 200, f"{tag}: absolute max 10 A")
+    check((await sim(s, port))["ama"] == 10, f"{tag}: charger ama 10")
+    state = await ha.state(f"number.{p}_max_current")
+    check(state["attributes"]["max"] == 10, f"{tag}: max current now at most 10 A")
+    check(await setv(ha, f"number.{p}_max_current", 12) != 200, f"{tag}: 12 A refused")
+    check(await setv(ha, f"number.{p}_absolute_max_current", 16) == 200, f"{tag}: absolute max 16 A")
+    await setv(ha, f"number.{p}_max_current", 6)
+
+    title(f"{tag}: charging on 1 phase")
+    await sim(s, port, phases=1)
+    await wait_num(ha, f"sensor.{p}_i_l2", 0)
+    check(await num(ha, f"sensor.{p}_i_l1") == 6, f"{tag}: L1 6 A")
+    check(await num(ha, f"sensor.{p}_i_l2") == 0 and await num(ha, f"sensor.{p}_i_l3") == 0,
+          f"{tag}: L2, L3 0 A")
+    status = await status_of(ha, charger)
+    check(status.get("post_contactor_l1") == "on" and status.get("post_contactor_l2") == "off",
+          f"{tag}: phase L1 on, L2 off")
+    check(near(await num(ha, f"sensor.{p}_p_all"), 230 * 6 * 0.95 / 1000, 0.02),
+          f"{tag}: power {await ha.value(f'sensor.{p}_p_all')} kW (1 phase)")
+    await sim(s, port, phases=3)
+    await wait_num(ha, f"sensor.{p}_i_l2", 6)
+
+    title(f"{tag}: allow charging off / on")
+    await setv(ha, f"switch.{p}_allow_charging", "off")
+    check(await ha.value(f"switch.{p}_allow_charging") == "off", f"{tag}: switch off at once")
+    check(await ha.value(f"sensor.{p}_car_status") != "charging", f"{tag}: not charging")
+    check(await num(ha, f"sensor.{p}_p_all") == 0, f"{tag}: power 0")
+    await setv(ha, f"switch.{p}_allow_charging", "on")
+    check(await ha.value(f"switch.{p}_allow_charging") == "on", f"{tag}: switch on at once")
+    check(await ha.value(f"sensor.{p}_car_status") == "charging", f"{tag}: charging again")
+
+    title(f"{tag}: cable lock")
+    for option, ust in (("locked", 2), ("automatic", 1), ("unlock_car_first", 0)):
+        await setv(ha, f"select.{p}_cable_lock_mode", option)
+        check((await sim(s, port))["ust"] == ust, f"{tag}: {option} -> ust {ust}")
+        check(await ha.value(f"select.{p}_cable_lock_mode") == option, f"{tag}: select {option}")
+
+    title(f"{tag}: charge limit")
+    await sim(s, port, wh=1000)
+    await setv(ha, f"number.{p}_charge_limit", 3.5)
+    if api == "v1":
+        check(not (await sim(s, port))["limit_active"], f"{tag}: limit alone does not stop (manual)")
+        await setv(ha, f"select.{p}_stop_mode", "kwh_based")
+    check((await sim(s, port))["limit_active"], f"{tag}: limit active on the charger")
+    check(await ha.value(f"sensor.{p}_stop_mode") == "kWh based", f"{tag}: stop mode kWh based")
+    check(await wait_value(ha, f"sensor.{p}_car_status", FINISHED, 60), f"{tag}: stopped at the limit")
+    check(near(await num(ha, f"sensor.{p}_current_session_charged_energy"), 3.5, 0.02),
+          f"{tag}: {await ha.value(f'sensor.{p}_current_session_charged_energy')} kWh charged")
+    if api == "v1":
+        await setv(ha, f"select.{p}_stop_mode", "manual")
+    await setv(ha, f"number.{p}_charge_limit", 0)
+    check(await ha.value(f"sensor.{p}_stop_mode") == "manual", f"{tag}: no limit: stop mode manual")
+    check(await ha.value(f"sensor.{p}_car_status") == "charging", f"{tag}: charging again")
+
+    title(f"{tag}: car unplugged / plugged in")
+    await sim(s, port, plug=0)
+    check(await wait_value(ha, f"sensor.{p}_car_status", "Charger ready, no vehicle"),
+          f"{tag}: no vehicle")
+    check(await num(ha, f"sensor.{p}_p_all") == 0, f"{tag}: power 0")
+    await sim(s, port, plug=1)
+    check(await wait_value(ha, f"sensor.{p}_car_status", "charging"),
+          f"{tag}: charging after plugging in")
+
+    title(f"{tag}: actions")
+    calls = [
+        ("set_max_current", {"max_current": 8}, "amp", 8),
+        ("set_absolute_max_current", {"charger_absolute_max_current": 14}, "ama", 14),
+        ("set_cable_lock_mode", {"cable_lock_mode": 1}, "ust", 1),
+        ("set_charge_limit", {"charge_limit": 20}, "limit_wh", 20000),
+    ]
+    for service, data, key, expected in calls:
+        status, _ = await ha.service("goecharger", service, {"charger_name": name, **data})
+        check(status == 200 and (await sim(s, port))[key] == expected,
+              f"{tag}: {service} -> {key} {expected}")
+    check(await num(ha, f"number.{p}_max_current") == 8, f"{tag}: action shown at once")
+    await ha.service("goecharger", "set_charge_limit", {"charger_name": name, "charge_limit": 0})
+    await ha.service("goecharger", "set_absolute_max_current",
+                     {"charger_name": name, "charger_absolute_max_current": 16})
+    await ha.service("goecharger", "set_cable_lock_mode", {"charger_name": name, "cable_lock_mode": 0})
+
+    title(f"{tag}: the charger refuses a setting")
+    await sim(s, port, reject="amp,amx")
+    status = await setv(ha, f"number.{p}_max_current", 9)
+    check(status != 200, f"{tag}: error shown (HTTP {status})")
+    check((await sim(s, port))["amp"] == 8, f"{tag}: charger keeps 8 A")
+    check(await num(ha, f"number.{p}_max_current") == 8, f"{tag}: entity keeps 8 A")
+    await sim(s, port, reject="")
+    await setv(ha, f"number.{p}_max_current", 6)
+
+    writes = (await sim(s, port))["writes"]
+    check(all(w.startswith(f"{api} ") for w in writes), f"{tag}: all writes via API {api}")
+
+
+async def max_of(ha, charger, key):
+    state = await ha.state(f"number.{charger['p']}_{key}")
+    return state["attributes"]["max"] if state else None
+
+
+async def wait_max(ha, charger, key, expected, timeout=30):
+    async def ok():
+        return await max_of(ha, charger, key) == expected
+    return await ha.wait(ok, timeout, 0.5, what=f"{key} max {expected}")
+
+
+async def highest_current(ha, s):
+    """11 kW (16 A) or 22 kW (32 A): reported with API v2, the setting with v1."""
+    c, port = APIV2, APIV2["port"]
+    e = await entry(ha, c)
+    await reconfigure(ha, e["entry_id"], api_version="v2", max_current_limit="16")
+    await wait_api(ha, c, "v2")
+
+    title("11 kW / 22 kW with API v2: reported by the charger")
+    await sim(s, port, variant=22)
+    check(await wait_max(ha, c, "absolute_max_current", 32), "22 kW: absolute max current up to 32 A (setting 16 A not used)")
+    check(await setv(ha, f"number.{c['p']}_absolute_max_current", 20) == 200, "22 kW: 20 A accepted")
+    check(await setv(ha, f"number.{c['p']}_max_current", 20) == 200, "22 kW: max current 20 A")
+    check(await num(ha, f"sensor.{c['p']}_i_l1") == 20, "22 kW: car draws 20 A")
+    check(await max_of(ha, c, "max_current") == 20, "max current at most the absolute max current (20 A)")
+    await setv(ha, f"number.{c['p']}_absolute_max_current", 32)
+    check(await max_of(ha, c, "max_current") == 20, "max current at most the cable (20 A)")
+    await setv(ha, f"number.{c['p']}_max_current", 6)
+    await setv(ha, f"number.{c['p']}_absolute_max_current", 16)
+    await sim(s, port, variant=11)
+    check(await wait_max(ha, c, "absolute_max_current", 16), "11 kW: absolute max current up to 16 A")
+    check(await setv(ha, f"number.{c['p']}_absolute_max_current", 20) != 200, "11 kW: 20 A refused")
+    await reconfigure(ha, e["entry_id"], max_current_limit="32")
+    await wait_loaded(ha, c)
+    check(await wait_max(ha, c, "absolute_max_current", 16), "11 kW with setting 32 A: still 16 A (charger wins)")
+
+    title("11 kW / 22 kW with API v1: the setting")
+    await sim(s, port, variant=22)
+    await reconfigure(ha, e["entry_id"], api_version="v1", max_current_limit="16")
+    await wait_api(ha, c, "v1")
+    check(await wait_max(ha, c, "absolute_max_current", 16), "setting 16 A: up to 16 A")
+    check(await max_of(ha, c, "max_current") == 16, "setting 16 A: max current up to 16 A")
+    check(await setv(ha, f"number.{c['p']}_absolute_max_current", 20) != 200, "setting 16 A: 20 A refused")
+    check(await setv(ha, f"number.{c['p']}_max_current", 17) != 200, "setting 16 A: max current 17 A refused")
+    check(await setv(ha, f"number.{c['p']}_max_current", 16) == 200, "setting 16 A: 16 A accepted")
+    await reconfigure(ha, e["entry_id"], max_current_limit="32")
+    await wait_loaded(ha, c)
+    check(await wait_max(ha, c, "absolute_max_current", 32), "setting 32 A: up to 32 A")
+    check(await setv(ha, f"number.{c['p']}_absolute_max_current", 20) == 200, "setting 32 A: 20 A accepted")
+    check(await setv(ha, f"number.{c['p']}_max_current", 20) == 200, "setting 32 A: max current 20 A")
+    check(await max_of(ha, c, "max_current") == 20, "max current at most the cable (20 A)")
+    await setv(ha, f"number.{c['p']}_max_current", 6)
+    await setv(ha, f"number.{c['p']}_absolute_max_current", 16)
+    await reconfigure(ha, e["entry_id"], max_current_limit="16")
+    await wait_loaded(ha, c)
+    await sim(s, port, variant=11)
+    d = await diagnostics(ha, e["entry_id"])
+    check(d.get("variant_kw") is None, f"API v1: no variant reported ({d.get('variant_kw')})")
+    await reconfigure(ha, e["entry_id"], api_version="v2")
+    await wait_api(ha, c, "v2")
+
+
+# --- steps ---------------------------------------------------------------
+
+async def step_add(s):
+    """Add and remove chargers with every API setting."""
+    ha = HA(s, await HA.onboard(s))
+
+    title("Add charger: form")
+    _, r = await ha.post("/api/config/config_entries/flow", {"handler": "goecharger"})
+    fields = {f["name"]: f for f in r["data_schema"]}
+    check(list(fields) == ["host", "name", "scan_interval", "correction_factor",
+                           "max_current_limit", "api_version"], f"fields {list(fields)}")
+    check(fields["api_version"].get("default") == "auto", "API default: automatic")
+    check(fields["api_version"]["selector"]["select"]["options"] == ["auto", "v1", "v2"],
+          "API options auto, v1, v2")
+
+    title("Add charger: errors")
+    r = await add(ha, {"name": "x", "port": 8799}, "auto")
+    check(r.get("errors") == {"base": "cannot_connect"}, f"no charger: {r.get('errors')}")
+    r = await add(ha, APIV1, "v2")
+    check(r.get("errors") == {"api_version": "api_not_supported"},
+          f"{APIV1['name']} with API v2: {r.get('errors')}")
+
+    for charger, api, expected in (
+        (APIV1, "auto", "v1"), (APIV1, "v1", "v1"),
+        (APIV2, "auto", "v2"), (APIV2, "v2", "v2"), (APIV2, "v1", "v1"),
+    ):
+        title(f"Add {charger['name']} with API {api}, then remove")
+        r = await add(ha, charger, api)
+        check(r.get("type") == "create_entry", f"created: {r.get('type')}")
+        check(await wait_loaded(ha, charger), "loaded")
+        check(await wait_api(ha, charger, expected, 30), f"uses API {expected}")
+        e = await entry(ha, charger)
+        check(e["title"] == charger["name"], "title is the name")
+        names = await entities_of(ha, e["entry_id"])
+        check(f"sensor.{charger['p']}_car_status" in names, f"entity IDs from the name ({len(names)})")
+        check((f"select.{charger['p']}_stop_mode" in names) == (expected == "v1"),
+              "stop mode select only with API v1")
+        check(len(await devices_of(ha, e["entry_id"])) == 1, "one device")
+        check(await ha.value(f"sensor.{charger['p']}_car_status") == "charging", "charging")
+        r = await add(ha, {**charger, "name": "other"}, api)
+        check(r.get("reason") == "already_configured", f"same charger again: {r.get('reason')}")
+        await remove(ha, charger)
+
+    title("Add the chargers for the next steps")
+    r = await add(ha, APIV1, "auto")
+    check(r.get("type") == "create_entry", f"{APIV1['name']} automatic")
+    r = await add(ha, {**APIV2, "port": APIV1["port"]}, "auto")
+    check(r.get("errors") == {"name": "name_exists"} or r.get("reason") == "already_configured",
+          f"same name or charger: {r.get('errors') or r.get('reason')}")
+    r = await add(ha, APIV2, "v1")
+    check(r.get("type") == "create_entry", f"{APIV2['name']} API v1 (made an old entry next)")
+
+
+async def step_main(s):
+    ha = HA(s, token())
+    e1, e2 = await entry(ha, APIV1), await entry(ha, APIV2)
+
+    title("Entry from before the API setting: repair")
+    issues = await ha.issues()
+    issue = issues.get(f"api_v2_available_{e2['entry_id']}")
+    check(issue is not None and issue["severity"] == "warning" and issue["is_fixable"],
+          f"{APIV2['name']}: fixable warning 'also has API v2'")
+    check(not [i for i in issues if e1["entry_id"] in i], f"{APIV1['name']}: no repair")
+    check(await api_of(ha, APIV2) == "v1", f"{APIV2['name']} still API v1")
+    before = await entities_of(ha, e2["entry_id"])
+    r = await fix(ha, f"api_v2_available_{e2['entry_id']}", "use_auto")
+    check(r.get("_menu") == ["use_auto", "use_v1"], f"options {r.get('_menu')}")
+    check(r.get("type") == "create_entry", "fixed: automatic")
+    check(await wait_api(ha, APIV2, "v2"), f"{APIV2['name']} API v2")
+    after = await entities_of(ha, e2["entry_id"])
+    check(set(after) == set(before) - {f"select.{APIV2['p']}_stop_mode"},
+          "same entity IDs, only the stop mode select removed")
+    check(f"api_v2_available_{e2['entry_id']}" not in await ha.issues(), "repair gone")
+    check(await wait_value(ha, f"sensor.{APIV2['p']}_charger_temp", "18.88"), "v2: temperature")
+
+    await charging(ha, s, APIV2, "v2")
+
+    title(f"Reconfigure {APIV2['name']}: API v1, 32 A, poll interval")
+    current, r = await reconfigure(ha, e2["entry_id"], api_version="v1", max_current_limit="32",
+                                   scan_interval=15)
+    check(current["api_version"] == "auto" and current["host"] == "127.0.0.1:8702",
+          f"form shows current settings: {current}")
+    check(r.get("reason") == "reconfigure_successful", f"{r.get('reason')}")
+    check(await wait_api(ha, APIV2, "v1"), "API v1")
+    check(await wait_value(ha, f"select.{APIV2['p']}_stop_mode", "manual"), "stop mode select back")
+    check(set(await entities_of(ha, e2["entry_id"])) == set(before), "same entity IDs as before")
+    state = await ha.state(f"number.{APIV2['p']}_absolute_max_current")
+    check(state["attributes"]["max"] == 32, "absolute max current up to 32 A")
+    e2 = await entry(ha, APIV2)
+    _, r = await reconfigure(ha, e2["entry_id"], max_current_limit="16", scan_interval=10)
+    check(r.get("reason") == "reconfigure_successful", "back to 16 A")
+    await wait_loaded(ha, APIV2)
+
+    await charging(ha, s, APIV2, "v1")
+    await charging(ha, s, APIV1, "v1")
+
+    title("API v1 and v2 give the same values")
+    await sim(s, APIV2["port"], plug=1, phases=3)
+    await setv(ha, f"number.{APIV2['p']}_max_current", 10)
+    keys = ["car_status", "charger_max_current", "charger_absolute_max_current", "charger_err",
+            "charger_access", "stop_mode", "cable_lock_mode", "cable_max_current", "u_l1", "u_l2",
+            "u_l3", "u_n", "i_l1", "i_l2", "i_l3", "p_l1", "p_l2", "p_l3", "p_all", "lf_l1",
+            "lf_l2", "lf_l3", "pre_contactor_l1", "post_contactor_l1", "post_contactor_l3",
+            "charge_limit", "adapter"]
+    await wait_num(ha, f"sensor.{APIV2['p']}_i_l1", 10)
+    v1 = await status_of(ha, APIV2)
+    e2 = await entry(ha, APIV2)
+    await reconfigure(ha, e2["entry_id"], api_version="v2")
+    await wait_api(ha, APIV2, "v2")
+    await wait_loaded(ha, APIV2)
+    await wait_num(ha, f"sensor.{APIV2['p']}_i_l1", 10)
+    v2 = await status_of(ha, APIV2)
+    for k in keys:
+        try:
+            same = abs(float(v1.get(k)) - float(v2.get(k))) <= (0.06 if k.startswith("p_l") else 0.02)
+        except (TypeError, ValueError):
+            same = v1.get(k) == v2.get(k)
+        check(same and v1.get(k) is not None, f"{k}: v1 {v1.get(k)} / v2 {v2.get(k)}")
+    await setv(ha, f"number.{APIV2['p']}_max_current", 6)
+
+    await highest_current(ha, s)
+
+    title("Forced API v2 disabled in the go-e app")
+    e2 = await entry(ha, APIV2)
+    issue_id = f"api_not_available_{e2['entry_id']}"
+    await sim(s, APIV2["port"], v2=0)
+    check(await ha.wait(lambda: _has(ha, issue_id), 40, what="repair"), "repair 'API v2 does not answer'")
+    issue = (await ha.issues()).get(issue_id, {})
+    check(issue.get("severity") == "error", "repair is an error")
+    check(issue.get("translation_placeholders", {}).get("other_api") == "v1", "suggests API v1")
+    check(await ha.value(f"sensor.{APIV2['p']}_car_status") == "unavailable", "entities unavailable")
+    r = await fix(ha, issue_id, "use_v1")
+    check(r.get("_menu") == ["use_v1"] and r.get("type") == "create_entry", "fixed: use API v1")
+    check(await wait_api(ha, APIV2, "v1"), "API v1")
+    check(await wait_value(ha, f"sensor.{APIV2['p']}_car_status", "charging"), "available again")
+    check(issue_id not in await ha.issues(), "repair gone")
+    await sim(s, APIV2["port"], v2=1)
+
+    title("Forced API v1 disabled in the go-e app, enabled again")
+    await sim(s, APIV2["port"], v1=0)
+    check(await ha.wait(lambda: _has(ha, issue_id), 40, what="repair"), "repair 'API v1 does not answer'")
+    check((await ha.issues())[issue_id]["translation_placeholders"]["other_api"] == "v2", "suggests v2")
+    await sim(s, APIV2["port"], v1=1)
+    check(await ha.wait(lambda: _gone(ha, issue_id), 40, what="gone"), "repair disappears by itself")
+    check(await wait_value(ha, f"sensor.{APIV2['p']}_car_status", "charging"), "available again")
+    await sim(s, APIV2["port"], v1=0)
+    await ha.wait(lambda: _has(ha, issue_id), 40, what="repair")
+    r = await fix(ha, issue_id, "use_v2")
+    check(r.get("type") == "create_entry", "fixed: use API v2")
+    check(await wait_api(ha, APIV2, "v2"), "API v2")
+    await sim(s, APIV2["port"], v1=1)
+
+    title("Automatic: API v2 disabled -> API v1 without a repair")
+    e2 = await entry(ha, APIV2)
+    await reconfigure(ha, e2["entry_id"], api_version="auto")
+    await wait_api(ha, APIV2, "v2")
+    await sim(s, APIV2["port"], v2=0)
+    check(await wait_api(ha, APIV2, "v1", 60), "switched to API v1 by itself")
+    check(issue_id not in await ha.issues(), "no repair")
+    await sim(s, APIV2["port"], v2=1)
+    await reconfigure(ha, (await entry(ha, APIV2))["entry_id"], api_version="auto")
+    await wait_api(ha, APIV2, "v2")
+
+    title("Charger with API v1 only: API disabled -> no repair, unavailable")
+    await sim(s, APIV1["port"], v1=0)
+    check(await wait_value(ha, f"sensor.{APIV1['p']}_car_status", "unavailable", 40), "unavailable")
+    check(not [i for i in await ha.issues() if e1["entry_id"] in i], "no repair (no other API)")
+    await sim(s, APIV1["port"], v1=1)
+    check(await wait_value(ha, f"sensor.{APIV1['p']}_car_status", "charging", 40), "available again")
+
+    title("Charger offline while running")
+    await sim(s, APIV2["port"], offline=1)
+    check(await wait_value(ha, f"sensor.{APIV2['p']}_car_status", "unavailable", 40), "unavailable")
+    check(not [i for i in await ha.issues() if "api_not_available" in i], "no API repair (offline)")
+    await sim(s, APIV2["port"], offline=0)
+    # Without e2e_helper: the poll of the integration finds the charger again
+    check(await wait_value(ha, f"sensor.{APIV2['p']}_car_status", "charging", 40, refresh=False),
+          "available again (next poll)")
+
+    title("Display precision")
+    for key, precision in (("u_l1", 2), ("u_n", 2), ("i_l1", 2), ("charger_max_current", 0),
+                           ("charger_absolute_max_current", 0), ("cable_max_current", 0)):
+        reg = await ha.registry(f"sensor.{APIV2['p']}_{key}") or {}
+        got = (reg.get("options", {}).get("sensor") or {}).get("suggested_display_precision")
+        check(got == precision, f"{key}: {got} decimals")
+
+    title("Diagnostics without personal data")
+    for charger in (APIV1, APIV2):
+        d = await diagnostics(ha, (await entry(ha, charger))["entry_id"])
+        leaks = [x for x in PRIVATE if x in json.dumps(d)]
+        check("_status" not in d and not leaks, f"{charger['name']}: leaks {leaks}")
+
+
+async def step_offline_start(s):
+    """A charger offline when it is set up (like at the start of HA)."""
+    ha = HA(s, token())
+    title("Charger offline at the start")
+    e2 = await entry(ha, APIV2)
+    await sim(s, APIV2["port"], offline=1)
+    await ha.post(f"/api/config/config_entries/entry/{e2['entry_id']}/reload")
+    await asyncio.sleep(2)
+    check((await entry(ha, APIV2))["state"] == "setup_retry", "entry waits for the charger")
+    d = await diagnostics(ha, e2["entry_id"])
+    check(d.get("entry_state") == "setup_retry", "diagnostics work and show the state")
+    check("error" in d.get("fixture", {}), f"diagnostics show the error: {d.get('fixture')}")
+    await sim(s, APIV2["port"], offline=0)
+    check(await wait_loaded(ha, APIV2, 90), "set up by itself when the charger is back")
+
+
+async def step_before_restart(s):
+    ha = HA(s, token())
+    snapshot = {}
+    for charger in (APIV1, APIV2):
+        e = await entry(ha, charger)
+        snapshot[charger["name"]] = {
+            "api": await api_of(ha, charger),
+            "entities": await entities_of(ha, e["entry_id"]),
+        }
+    snapshot["issues"] = sorted(await ha.issues())
+    SNAPSHOT.write_text(json.dumps(snapshot))
+    print("snapshot saved")
+
+
+async def step_after_restart(s):
+    ha = HA(s, token())
+    title("After a restart of Home Assistant")
+    snapshot = json.loads(SNAPSHOT.read_text())
+    for charger in (APIV1, APIV2):
+        check(await wait_loaded(ha, charger, 60), f"{charger['name']}: loaded")
+        check(await api_of(ha, charger) == snapshot[charger["name"]]["api"],
+              f"{charger['name']}: same API {snapshot[charger['name']]['api']}")
+        e = await entry(ha, charger)
+        check(await entities_of(ha, e["entry_id"]) == snapshot[charger["name"]]["entities"],
+              f"{charger['name']}: same entities")
+        check(await wait_value(ha, f"sensor.{charger['p']}_car_status", "charging", refresh=False),
+              f"{charger['name']}: charging")
+    await asyncio.sleep(3)
+    check(sorted(await ha.issues()) == snapshot["issues"], f"no new repairs: {sorted(await ha.issues())}")
+
+
+async def step_remove(s):
+    ha = HA(s, token())
+    before = {}
+    for charger in (APIV1, APIV2):
+        title(f"Remove {charger['name']}")
+        before[charger["name"]] = (await sim(s, charger["port"]))["requests"]
+        await remove(ha, charger)
+    # Longer than the poll interval (10 s), for both chargers at once
+    await asyncio.sleep(12)
+    for charger in (APIV1, APIV2):
+        check((await sim(s, charger["port"]))["requests"] - before[charger["name"]] <= 2,
+              f"{charger['name']}: no more requests to the charger")
+
+
+async def _has(ha, issue_id):
+    return issue_id in await ha.issues()
+
+
+async def _gone(ha, issue_id):
+    return issue_id not in await ha.issues()
+
+
+STEPS = {"add": step_add, "main": step_main, "offline_start": step_offline_start,
+         "before_restart": step_before_restart, "after_restart": step_after_restart,
+         "remove": step_remove}
+
+if __name__ == "__main__":
+    run(STEPS[sys.argv[1]])
