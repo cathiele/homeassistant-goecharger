@@ -29,6 +29,8 @@ pip install -r requirements_test.txt        # latest Home Assistant
 pip install -r requirements_test_min.txt    # or: lowest supported version
 pytest                                      # unit tests
 ruff check custom_components tests e2e      # lint (no new findings)
+pip install -r requirements_mypy.txt        # with the latest Home Assistant
+python -m mypy                              # strict type check (mypy.ini)
 ```
 
 End-to-end test (a real Home Assistant with two simulated chargers); it also
@@ -93,6 +95,9 @@ PY="$(which python)" e2e/run.sh
 - Comments are short and explain why, not what.
 - Keep `try` blocks small: only the call that can fail.
 - No `# pragma: no cover`: remove code that cannot be reached, test the rest.
+- Strict types: `python -m mypy` passes (with the latest Home Assistant).
+  The code still runs on the lowest supported version: import types that
+  older versions lack only under `TYPE_CHECKING`.
 
 ## Security and privacy
 
