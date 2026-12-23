@@ -62,7 +62,7 @@ def create_api(
     )
 
 
-async def async_get_sensor_values(api: GoeCharger) -> dict:
+async def async_get_sensor_values(api: GoeCharger) -> dict[str, Any]:
     """Return the values of the sensors.
 
     Raises GoeChargerError if the charger cannot be reached or does not
@@ -84,15 +84,15 @@ class RecordingGoeCharger:
     ) -> None:
         """Initialize the client."""
         self._api = create_api(hass, host, api_version)
-        self.writes = deque(maxlen=MAX_RECORDED_WRITES)
+        self.writes: deque[dict[str, str]] = deque(maxlen=MAX_RECORDED_WRITES)
 
-    def __getattr__(self, name):
+    def __getattr__(self, name: str) -> Any:
         """Return the library attribute, recording calls of setters."""
         attr = getattr(self._api, name)
         if not (name.startswith("async_set") and callable(attr)):
             return attr
 
-        async def recorded_setter(*args):
+        async def recorded_setter(*args: Any) -> Any:
             write = {
                 "time": dt_util.utcnow().isoformat(),
                 "call": f"{name}({', '.join(_format_arg(arg) for arg in args)})",
@@ -110,21 +110,21 @@ class RecordingGoeCharger:
         return recorded_setter
 
 
-def _format_arg(arg) -> str:
+def _format_arg(arg: Any) -> str:
     # Enums (e.g. CableLockMode.LOCKED) are shown with their value.
     if hasattr(arg, "name") and hasattr(arg, "value"):
         return f"{type(arg).__name__}.{arg.name} ({arg.value})"
     return repr(arg)
 
 
-def entry_setting(entry: ConfigEntry, key: str, default=None):
+def entry_setting(entry: ConfigEntry, key: str, default: Any = None) -> Any:
     """Return a setting of a charger: from the options, else from the setup."""
     if key in entry.options:
         return entry.options[key]
     return entry.data.get(key, default)
 
 
-def update_interval_from_seconds(seconds) -> timedelta:
+def update_interval_from_seconds(seconds: Any) -> timedelta:
     """Return the update interval for a configured number of seconds."""
     try:
         interval = timedelta(seconds=int(seconds))
@@ -204,7 +204,7 @@ class GoeChargerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
             return
 
-    async def _async_update_data(self) -> dict:
+    async def _async_update_data(self) -> dict[str, Any]:
         """Fetch the status from the charger."""
         try:
             charger_status = await self.api.async_get_status()
