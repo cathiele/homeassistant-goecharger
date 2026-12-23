@@ -15,7 +15,7 @@
   "requirements": [
     "aiogoecharger==0.2.0"
   ],
-  "version": "0.32.0",
+  "version": "0.32.0-test.discovery",
   "zeroconf": [
     {
       "type": "_http._tcp.local.",
