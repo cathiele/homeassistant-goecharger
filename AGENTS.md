@@ -103,8 +103,10 @@ PY="$(which python)" e2e/run.sh
 
 - Never commit secrets or personal data (serial number, SSID, MAC, IP,
   RFID cards, cloud tokens).
-- Test data is recorded from real chargers and anonymized, never invented;
-  note when and from which firmware it was recorded.
+- Test data (fixtures) is recorded from real chargers and anonymized, never
+  invented; note when and from which firmware and hardware version it was
+  recorded (check the hardware, e.g. `typ` in the API v2). A test may change
+  single values of a fixture to reach a case.
 - Diagnostics redact personal data; a test checks it.
 - Check user input in flows and services; report errors with
   `ServiceValidationError` or `HomeAssistantError`, translated.
