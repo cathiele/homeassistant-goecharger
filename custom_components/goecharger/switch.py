@@ -1,12 +1,17 @@
 """Platform for go-eCharger switch integration."""
 import logging
+from typing import Any
+
 from homeassistant.components.switch import SwitchEntity
-from homeassistant import core, config_entries
+from homeassistant import core
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 from homeassistant.util import slugify
 
 from aiogoecharger import ApiVersion
 
 from .const import DOMAIN, CONF_CHARGERS, CONF_NAME, CHARGER_API
+from .coordinator import GoeChargerConfigEntry, GoeChargerCoordinator, RecordingGoeCharger
 from .entity import GoeChargerEntity, async_remove_unsupported
 
 # One write at a time per platform: the charger handles one request at a time.
@@ -20,7 +25,7 @@ V2_SWITCHES = {
 }
 
 
-def _v2_supported(coordinator, key: str) -> bool:
+def _v2_supported(coordinator: GoeChargerCoordinator, key: str) -> bool:
     """Only with the API v2, if the charger reports the value."""
     return (
         coordinator.api.api_version is ApiVersion.V2
@@ -28,7 +33,9 @@ def _v2_supported(coordinator, key: str) -> bool:
     )
 
 
-def _v2_switches(coordinator, chargerName):
+def _v2_switches(
+    coordinator: GoeChargerCoordinator, chargerName: str
+) -> "list[GoeChargerV2Switch]":
     return [
         GoeChargerV2Switch(coordinator, chargerName, key, setter)
         for key, setter in V2_SWITCHES.items()
@@ -38,9 +45,9 @@ def _v2_switches(coordinator, chargerName):
 
 async def async_setup_entry(
     hass: core.HomeAssistant,
-    config_entry: config_entries.ConfigEntry,
-    async_add_entities,
-):
+    config_entry: GoeChargerConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
     _LOGGER.debug("setup switch...")
     _LOGGER.debug(repr(config_entry.as_dict()))
     config = config_entry.as_dict()["data"]
@@ -48,7 +55,7 @@ async def async_setup_entry(
     chargerName = config[CONF_NAME]
     coordinator = config_entry.runtime_data
 
-    entities = []
+    entities: list[SwitchEntity] = []
 
     attribute = "allow_charging"
     entities.append(
@@ -71,7 +78,12 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
+async def async_setup_platform(
+    hass: core.HomeAssistant,
+    config: ConfigType,
+    async_add_entities: AddEntitiesCallback,
+    discovery_info: DiscoveryInfoType | None = None,
+) -> None:
     """Set up go-eCharger Switch platform."""
     if discovery_info is None:
         return
@@ -80,7 +92,7 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
     chargers = discovery_info[CONF_CHARGERS]
     chargerApi = discovery_info[CHARGER_API]
 
-    entities = []
+    entities: list[SwitchEntity] = []
 
     for charger in chargers:
         chargerName = charger[0][CONF_NAME]
@@ -101,7 +113,15 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
 
 
 class GoeChargerSwitch(GoeChargerEntity, SwitchEntity):
-    def __init__(self, coordinator, hass, goeCharger, entity_id, chargerName, attribute):
+    def __init__(
+        self,
+        coordinator: GoeChargerCoordinator,
+        hass: core.HomeAssistant,
+        goeCharger: RecordingGoeCharger,
+        entity_id: str,
+        chargerName: str,
+        attribute: str,
+    ) -> None:
         """Initialize the go-eCharger switch."""
         super().__init__(coordinator, chargerName)
         self.entity_id = entity_id
@@ -112,24 +132,24 @@ class GoeChargerSwitch(GoeChargerEntity, SwitchEntity):
         self._state = None
 
 
-    async def async_turn_on(self, **kwargs):
+    async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the entity on."""
         # Writes the setting and refreshes the status
         await self.async_write_setting("async_set_allow_charging", True)
 
-    async def async_turn_off(self, **kwargs):
+    async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the entity off."""
         # Writes the setting and refreshes the status
         await self.async_write_setting("async_set_allow_charging", False)
 
     @property
-    def unique_id(self):
+    def unique_id(self) -> str:
         """Return the unique_id of the switch."""
         return f"{self._chargername}_{self._attribute}"
 
 
     @property
-    def is_on(self):
+    def is_on(self) -> bool:
         """Return the state of the switch."""
         return True if self.coordinator.data[self._attribute] == "on" else False
 
@@ -137,7 +157,9 @@ class GoeChargerSwitch(GoeChargerEntity, SwitchEntity):
 class GoeChargerV2Switch(GoeChargerEntity, SwitchEntity):
     """Setting of the API v2 that is on or off."""
 
-    def __init__(self, coordinator, chargerName, key, setter):
+    def __init__(
+        self, coordinator: GoeChargerCoordinator, chargerName: str, key: str, setter: str
+    ) -> None:
         """Initialize the switch."""
         super().__init__(coordinator, chargerName)
         self.entity_id = f"switch.goecharger_{slugify(chargerName)}_{key}"
@@ -151,10 +173,10 @@ class GoeChargerV2Switch(GoeChargerEntity, SwitchEntity):
         """Return the setting."""
         return self.coordinator.data.get(self._key)
 
-    async def async_turn_on(self, **kwargs) -> None:
+    async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the setting on."""
         await self.async_write_setting(self._setter, True)
 
-    async def async_turn_off(self, **kwargs) -> None:
+    async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the setting off."""
         await self.async_write_setting(self._setter, False)
