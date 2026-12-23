@@ -94,6 +94,10 @@ _sensorUnits: dict[str, dict[str, str | None]] = {
     'session_energy_other': {'unit': UnitOfEnergy.KILO_WATT_HOUR},
     'wifi_signal': {'unit': SIGNAL_STRENGTH_DECIBELS_MILLIWATT},
     'grid_frequency': {'unit': UnitOfFrequency.HERTZ},
+    'pv_data_grid': {'unit': UnitOfPower.WATT},
+    'pv_data_pv': {'unit': UnitOfPower.WATT},
+    'pv_data_battery': {'unit': UnitOfPower.WATT},
+    'pv_data_age': {'unit': UnitOfTime.SECONDS},
 }
 
 # Decimals shown in the UI (the state keeps all decimals). Voltages and
@@ -113,6 +117,10 @@ _sensorDisplayPrecision = {
     'charging_duration': 0,
     'power_average': 0,
     'grid_frequency': 2,
+    'pv_data_grid': 0,
+    'pv_data_pv': 0,
+    'pv_data_battery': 0,
+    'pv_data_age': 0,
 }
 
 _sensorStateClass = {
@@ -151,6 +159,9 @@ _sensorStateClass = {
     'session_energy_other': SensorStateClass.TOTAL_INCREASING,
     'wifi_signal': SensorStateClass.MEASUREMENT,
     'grid_frequency': SensorStateClass.MEASUREMENT,
+    'pv_data_grid': SensorStateClass.MEASUREMENT,
+    'pv_data_pv': SensorStateClass.MEASUREMENT,
+    'pv_data_battery': SensorStateClass.MEASUREMENT,
 }
 
 _sensorDeviceClass = {
@@ -199,6 +210,10 @@ _sensorDeviceClass = {
     'session_energy_other': SensorDeviceClass.ENERGY,
     'wifi_signal': SensorDeviceClass.SIGNAL_STRENGTH,
     'grid_frequency': SensorDeviceClass.FREQUENCY,
+    'pv_data_grid': SensorDeviceClass.POWER,
+    'pv_data_pv': SensorDeviceClass.POWER,
+    'pv_data_battery': SensorDeviceClass.POWER,
+    'pv_data_age': SensorDeviceClass.DURATION,
 }
 
 # Possible states of the ENUM sensors, plus the value for an unknown code.
@@ -235,6 +250,10 @@ _diagnosticSensors = {
     'timezone_dst_offset',
     'wifi_signal',
     'grid_frequency',
+    'pv_data_grid',
+    'pv_data_pv',
+    'pv_data_battery',
+    'pv_data_age',
 }
 
 # Rarely needed details: not enabled for new chargers, can be enabled on
@@ -321,14 +340,24 @@ _v2Sensors = ['charging_reason', 'allowed_current', 'charging_duration', 'power_
               'session_energy_solar', 'session_energy_grid', 'session_energy_battery', 'session_energy_other',
               'cable_lock_status', 'wifi_signal', 'grid_frequency']
 
+# PV data received by the charger: only if Home Assistant sends it (option)
+_pvDataSensors = ['pv_data_grid', 'pv_data_pv', 'pv_data_battery', 'pv_data_age']
+
+
+def _sensor_names(coordinator: GoeChargerCoordinator) -> list[str]:
+    data = coordinator.data or {}
+    names = [*_sensors, *(s for s in _v2Sensors if s in data)]
+    if coordinator.pv_data_sender is not None:
+        names.extend(_pvDataSensors)
+    return names
+
 
 def _create_sensors_for_charger(
     chargerName: str, coordinator: GoeChargerCoordinator, correctionFactor: float
 ) -> list[GoeChargerSensor]:
     entities = []
 
-    data = coordinator.data or {}
-    for sensor in [*_sensors, *(s for s in _v2Sensors if s in data)]:
+    for sensor in _sensor_names(coordinator):
 
         _LOGGER.debug(f"adding Sensor: {sensor} for charger {chargerName}")
         sensorUnit = _sensorUnits.get(sensor, {}).get('unit')
@@ -365,9 +394,9 @@ async def async_setup_entry(
     _LOGGER.debug(f"charger name: '{chargerName}'")
     _LOGGER.debug(f"config: '{config}'")
     # Remove sensors the API of the charger does not support
-    data = config_entry.runtime_data.data or {}
+    names = _sensor_names(config_entry.runtime_data)
     async_remove_unsupported(
-        hass, "sensor", chargerName, [s for s in _v2Sensors if s not in data]
+        hass, "sensor", chargerName, [s for s in [*_v2Sensors, *_pvDataSensors] if s not in names]
     )
     async_add_entities(
         _create_sensors_for_charger(chargerName, config_entry.runtime_data, correctionFactor)

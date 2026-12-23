@@ -3,7 +3,7 @@ import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
-from aiogoecharger import GoeChargerError
+from aiogoecharger import ApiVersion, GoeChargerError
 import voluptuous as vol
 
 from homeassistant import config_entries
@@ -12,7 +12,11 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL
+from homeassistant.components.sensor import SensorDeviceClass
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -36,7 +40,23 @@ from .const import (
     CONF_CORRECTION_FACTOR,
     CONF_MAX_CURRENT_LIMIT,
     DEFAULT_MAX_CURRENT_LIMIT,
+    CONF_BATTERY_CHARGE,
+    CONF_BATTERY_DISCHARGE,
+    CONF_BATTERY_INVERT,
+    CONF_BATTERY_MODE,
+    CONF_BATTERY_POWER,
+    CONF_GRID_EXPORT,
+    CONF_GRID_IMPORT,
+    CONF_GRID_INVERT,
+    CONF_GRID_MODE,
+    CONF_GRID_POWER,
+    CONF_PV_DATA,
+    CONF_PV_POWER,
+    MODE_NONE,
+    MODE_SINGLE,
+    MODE_SPLIT,
 )
+from .pv_data import PV_DATA_KEYS, read_pv_data, sensor_problem
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -76,6 +96,53 @@ API_SCHEMA: dict[vol.Marker, Any] = {
 }
 
 SETTINGS_SCHEMA = {**OPTIONS_SCHEMA, **API_SCHEMA}
+
+POWER_SENSOR_SELECTOR = EntitySelector(
+    EntitySelectorConfig(domain="sensor", device_class=SensorDeviceClass.POWER)
+)
+
+PV_DATA_MODES_SCHEMA: dict[vol.Marker, Any] = {
+    vol.Required(CONF_GRID_MODE, default=MODE_SINGLE): SelectSelector(
+        SelectSelectorConfig(
+            options=[MODE_SINGLE, MODE_SPLIT],
+            mode=SelectSelectorMode.LIST,
+            translation_key=CONF_GRID_MODE,
+        )
+    ),
+    vol.Required(CONF_BATTERY_MODE, default=MODE_NONE): SelectSelector(
+        SelectSelectorConfig(
+            options=[MODE_NONE, MODE_SINGLE, MODE_SPLIT],
+            mode=SelectSelectorMode.LIST,
+            translation_key=CONF_BATTERY_MODE,
+        )
+    ),
+}
+
+# House consumption below this (in W) hints at a wrong sign
+HOUSE_TOLERANCE = -100.0
+
+
+def _pv_data_sensors_schema(grid_mode: str, battery_mode: str) -> dict[vol.Marker, Any]:
+    """Return the sensor fields for the chosen grid and battery modes."""
+    schema: dict[vol.Marker, Any] = {}
+    if grid_mode == MODE_SPLIT:
+        schema[vol.Required(CONF_GRID_IMPORT)] = POWER_SENSOR_SELECTOR
+        schema[vol.Required(CONF_GRID_EXPORT)] = POWER_SENSOR_SELECTOR
+    else:
+        schema[vol.Required(CONF_GRID_POWER)] = POWER_SENSOR_SELECTOR
+        schema[vol.Required(CONF_GRID_INVERT, default=False)] = bool
+    schema[vol.Optional(CONF_PV_POWER)] = POWER_SENSOR_SELECTOR
+    if battery_mode == MODE_SINGLE:
+        schema[vol.Required(CONF_BATTERY_POWER)] = POWER_SENSOR_SELECTOR
+        schema[vol.Required(CONF_BATTERY_INVERT, default=False)] = bool
+    elif battery_mode == MODE_SPLIT:
+        schema[vol.Required(CONF_BATTERY_CHARGE)] = POWER_SENSOR_SELECTOR
+        schema[vol.Required(CONF_BATTERY_DISCHARGE)] = POWER_SENSOR_SELECTOR
+    return schema
+
+
+def _watts(value: float | None) -> str:
+    return "–" if value is None else f"{value:.0f}"
 
 
 def _form_schema(schema: dict[vol.Marker, Any]) -> Any:
@@ -358,13 +425,39 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 class OptionsFlowHandler(config_entries.OptionsFlowWithReload):
     """Change the settings of a charger; the charger is reloaded."""
 
+    def __init__(self) -> None:
+        """Initialize the options flow."""
+        # Settings of the steps so far
+        self._options: dict[str, Any] = {}
+
+    def _api_v2(self) -> bool:
+        """The charger uses the API v2: PV data can be sent."""
+        entry = self.config_entry
+        if entry.state is ConfigEntryState.LOADED:
+            return bool(entry.runtime_data.api.api_version is ApiVersion.V2)
+        return bool(entry.data.get(CONF_API_VERSION) == API_V2)
+
+    def _setting(self, key: str, default: Any = None) -> Any:
+        return self._options.get(key, entry_setting(self.config_entry, key, default))
+
     async def async_step_init(
         self, info: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        if info is not None:
-            return self.async_create_entry(data=_with_int_limit(info))
-
         entry = self.config_entry
+        api_v2 = self._api_v2()
+        if info is not None:
+            # Earlier PV data settings are kept (e.g. when switched off)
+            self._options = {
+                **{key: value for key, value in entry.options.items() if key in PV_DATA_KEYS},
+                **_with_int_limit(info),
+            }
+            if api_v2 and info.get(CONF_PV_DATA):
+                return await self.async_step_pv_data()
+            if api_v2:
+                self._options[CONF_PV_DATA] = False
+            return self.async_create_entry(data=self._options)
+
+        schema = dict(OPTIONS_SCHEMA)
         current = {
             CONF_SCAN_INTERVAL: entry_setting(entry, CONF_SCAN_INTERVAL, 20),
             CONF_CORRECTION_FACTOR: str(
@@ -374,9 +467,88 @@ class OptionsFlowHandler(config_entries.OptionsFlowWithReload):
                 entry_setting(entry, CONF_MAX_CURRENT_LIMIT, DEFAULT_MAX_CURRENT_LIMIT)
             ),
         }
+        if api_v2:
+            # PV data (ids) only with the API v2
+            schema[vol.Required(CONF_PV_DATA, default=False)] = bool
+            current[CONF_PV_DATA] = bool(entry_setting(entry, CONF_PV_DATA, False))
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
-                _form_schema(OPTIONS_SCHEMA), current
+                _form_schema(schema), current
             ),
+        )
+
+    async def async_step_pv_data(
+        self, info: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose how grid and battery are measured."""
+        if info is not None:
+            self._options.update(info)
+            return await self.async_step_pv_data_sensors()
+        current = {
+            CONF_GRID_MODE: self._setting(CONF_GRID_MODE, MODE_SINGLE),
+            CONF_BATTERY_MODE: self._setting(CONF_BATTERY_MODE, MODE_NONE),
+        }
+        return self.async_show_form(
+            step_id="pv_data",
+            data_schema=self.add_suggested_values_to_schema(
+                _form_schema(PV_DATA_MODES_SCHEMA), current
+            ),
+        )
+
+    async def async_step_pv_data_sensors(
+        self, info: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose the sensors; each needs a power value now."""
+        fields = _pv_data_sensors_schema(
+            self._options[CONF_GRID_MODE], self._options[CONF_BATTERY_MODE]
+        )
+        names = [str(marker) for marker in fields]
+        errors: dict[str, str] = {}
+        if info is not None:
+            for key in names:
+                if key in (CONF_GRID_INVERT, CONF_BATTERY_INVERT) or not info.get(key):
+                    continue
+                if problem := sensor_problem(self.hass, info[key]):
+                    errors[key] = problem
+            if not errors:
+                # Sensors of the other modes are not kept
+                for key in PV_DATA_KEYS:
+                    if key not in (CONF_PV_DATA, CONF_GRID_MODE, CONF_BATTERY_MODE):
+                        self._options.pop(key, None)
+                self._options.update(info)
+                return await self.async_step_pv_data_check()
+        current = info or {
+            key: value
+            for key in names
+            if (value := self._setting(key)) is not None
+        }
+        return self.async_show_form(
+            step_id="pv_data_sensors",
+            data_schema=self.add_suggested_values_to_schema(_form_schema(fields), current),
+            errors=errors,
+        )
+
+    async def async_step_pv_data_check(
+        self, info: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show how the current values are read; save on confirmation."""
+        if info is not None:
+            self._options[CONF_PV_DATA] = True
+            return self.async_create_entry(data=self._options)
+        data = read_pv_data(self.hass, self._options)
+        errors: dict[str, str] = {}
+        if data is not None and data.house < HOUSE_TOLERANCE:
+            # Informational: saving again keeps the settings
+            errors["base"] = "check_signs"
+        return self.async_show_form(
+            step_id="pv_data_check",
+            data_schema=_form_schema({}),
+            errors=errors,
+            description_placeholders={
+                "grid": _watts(data.grid if data else None),
+                "pv": _watts(data.pv if data else None),
+                "battery": _watts(data.battery if data else None),
+                "house": _watts(data.house if data else None),
+            },
         )

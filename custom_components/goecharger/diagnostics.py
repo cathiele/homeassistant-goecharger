@@ -158,6 +158,7 @@ async def async_get_config_entry_diagnostics(
             "fixture": fixture,
             "api_version": str(api.api_version),
         }
+    sender = coordinator.pv_data_sender
     last_writes = [
         {**write, "result": _hide_host(write["result"], host)}
         for write in coordinator.api.writes
@@ -178,4 +179,6 @@ async def async_get_config_entry_diagnostics(
         # API in use and, with the API v2, the variant in kW (11 or 22)
         "api_version": str(coordinator.api.api_version),
         "variant_kw": coordinator.variant,
+        # PV data sent from Home Assistant sensors (option, beta)
+        "pv_data": sender.diagnostics() if sender is not None else None,
     }
