@@ -252,7 +252,8 @@ data:
 
 ## PV surplus with data from Home Assistant (beta)
 
-> **Beta.** Tested with one charger (hardware v4, firmware 60.6) so far. Feedback is welcome: please open an issue with the [diagnostics](#diagnostics) attached.
+> [!CAUTION]
+> **Beta.** Tested with one charger (hardware v4, firmware 60.6) so far. Do not use it together with a go-e Controller, an inverter set up in the go-e app or another system that controls the charger (e.g. evcc). Feedback is welcome: please open an issue with the [diagnostics](#diagnostics) attached.
 
 In eco mode with PV surplus, the charger itself decides when and with how much current it charges. It needs the power at the grid connection, which it usually gets from a go-e Controller or a supported inverter. With this option, Home Assistant sends the values of your sensors instead (API key `ids`). The charger does the rest: start power, phase switching, minimum charging time and so on, as set in the go-e app.
 
