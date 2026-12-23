@@ -1,5 +1,7 @@
 """Values that only the API v2 reports."""
 
+from typing import Any
+
 from aiogoecharger import (
     CableUnlockStatus,
     ChargerStatus,
@@ -44,7 +46,7 @@ CHARGING_MODES = {
 
 # modelStatus: why the charger charges or not
 # (https://github.com/goecharger/go-eCharger-API-v2, API_KEYS_FIRMWARE/apikeys-en.md)
-CHARGING_REASONS = {
+CHARGING_REASONS: dict[int | None, str] = {
     0: "no_charge_ctrl_data",
     1: "overtemperature",
     2: "access_control_wait",
@@ -89,11 +91,11 @@ CHARGING_REASONS = {
 }
 
 
-def _option(options: dict, value) -> str | None:
+def _option(options: dict[str, Any], value: Any) -> str | None:
     return next((option for option, item in options.items() if item == value), None)
 
 
-def v2_values(status: ChargerStatus) -> dict:
+def v2_values(status: ChargerStatus) -> dict[str, Any]:
     """Return the values of the API v2 for the status of the coordinator."""
     return {
         "phase_mode": _option(PHASE_MODES, status.phase_mode),

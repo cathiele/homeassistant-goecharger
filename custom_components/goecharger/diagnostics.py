@@ -35,7 +35,7 @@ CARD_KEY = re.compile(r"^r[cn][a-z0-9]$")
 SECRET_KEY = re.compile(r"(pass|pwd|key|token|secret)", re.IGNORECASE)
 
 
-def anonymize_raw_status(status: dict) -> dict:
+def anonymize_raw_status(status: dict[str, Any]) -> dict[str, Any]:
     """Return the status without personal data, like record_status.py."""
     result = {}
     for key, value in status.items():
@@ -50,7 +50,7 @@ def anonymize_raw_status(status: dict) -> dict:
     return result
 
 
-async def _async_request_fixture(api: GoeCharger) -> dict:
+async def _async_request_fixture(api: GoeCharger) -> dict[str, Any]:
     """Return the raw status in the format of tests/fixtures/."""
     try:
         status = await api.async_get_raw_status()
@@ -104,7 +104,7 @@ def _replace_serial(value: Any, serial: str) -> Any:
     return value
 
 
-def anonymize_any_status(status: dict) -> dict:
+def anonymize_any_status(status: dict[str, Any]) -> dict[str, Any]:
     """Return a status of API v1 or v2 without personal data."""
     result: dict[str, Any] = {}
     for key, value in status.items():
@@ -132,7 +132,7 @@ def _hide_host(text: str, host: str) -> str:
 
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry
-) -> dict:
+) -> dict[str, Any]:
     """Return diagnostics for a config entry."""
     # None if the charger is not set up, e.g. it could not be reached at
     # the start: the diagnostics then show the state of the entry and the

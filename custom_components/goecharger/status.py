@@ -19,28 +19,28 @@ from aiogoecharger import (
     StopMode,
 )
 
-CAR_STATUS = {
+CAR_STATUS: dict[CarState | None, str] = {
     CarState.IDLE: "Charger ready, no vehicle",
     CarState.CHARGING: "charging",
     CarState.WAIT_CAR: "Waiting for vehicle",
     CarState.COMPLETE: "charging finished, vehicle still connected",
 }
-CHARGER_ERROR = {
+CHARGER_ERROR: dict[ChargerError | None, str] = {
     ChargerError.NONE: "OK",
     ChargerError.RCCB: "RCCB",
     ChargerError.PHASE: "PHASE",
     ChargerError.NO_GROUND: "NO_GROUND",
     ChargerError.INTERNAL: "INTERNAL",
 }
-ACCESS_CONTROL = {
+ACCESS_CONTROL: dict[AccessControl | None, str] = {
     AccessControl.OPEN: "free",
     AccessControl.RFID_APP: "rfid/app",
     AccessControl.AUTOMATIC: "cost based / automatic",
 }
-STOP_MODE = {StopMode.MANUAL: "manual", StopMode.KWH: "kWh based"}
-ADAPTER = {Adapter.NONE: "No Adapter", Adapter.ADAPTER_16A: "16A-Adapter"}
+STOP_MODE: dict[StopMode | None, str] = {StopMode.MANUAL: "manual", StopMode.KWH: "kWh based"}
+ADAPTER: dict[Adapter | None, str] = {Adapter.NONE: "No Adapter", Adapter.ADAPTER_16A: "16A-Adapter"}
 # Value of the cable_lock_mode sensor (ust)
-CABLE_LOCK_MODE = {
+CABLE_LOCK_MODE: dict[CableLockMode | None, int] = {
     CableLockMode.UNLOCK_CAR_FIRST: 0,
     CableLockMode.AUTOMATIC: 1,
     CableLockMode.LOCKED: 2,

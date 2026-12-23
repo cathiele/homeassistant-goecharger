@@ -3,6 +3,7 @@
 from collections import deque
 from datetime import timedelta
 import logging
+from typing import Any
 
 from aiogoecharger import ApiVersion, ChargerStatus, GoeCharger, GoeChargerError
 
@@ -132,7 +133,7 @@ def update_interval_from_seconds(seconds) -> timedelta:
     return max(interval, MIN_UPDATE_INTERVAL)
 
 
-class GoeChargerCoordinator(DataUpdateCoordinator):
+class GoeChargerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Fetch the status of one charger."""
 
     def __init__(
