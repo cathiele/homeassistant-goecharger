@@ -61,7 +61,7 @@ PY="$(which python)" e2e/run.sh
   The code must work on all of them; for a changed API use a way that works
   on old and new versions.
 - Rule of thumb for the lowest version: the current release minus about
-  one year (in 2026.12 the lowest is 2025.11 or 2025.12).
+  six months (in 2026.12 the lowest is 2026.6).
 - Test with the lowest supported version and with the latest
   (`requirements_test_min.txt` and `requirements_test.txt`).
 - Raise it regularly, in its own `chore:` PR, and remove the code that was
