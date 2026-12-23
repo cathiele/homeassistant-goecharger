@@ -6,7 +6,7 @@ import aiohttp
 import pytest
 
 from homeassistant import config_entries
-from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL
+from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -187,9 +187,6 @@ def _answer_new_host(mock_charger) -> None:
 
 RECONFIGURE_INPUT = {
     CONF_HOST: NEW_HOST,
-    CONF_SCAN_INTERVAL: 30,
-    "correction_factor": "1.1",
-    CONF_MAX_CURRENT_LIMIT: "16",
     "api_version": "v1",
 }
 
@@ -198,13 +195,14 @@ RECONFIGURE_INPUT = {
 async def test_reconfigure(
     hass: HomeAssistant, mock_charger, unique_id: str | None
 ) -> None:
-    """Test the address and settings can be changed, but not the name."""
+    """Test the address and the API can be changed, but not the name."""
     entry = await _setup_entry(hass, unique_id)
 
     result = await entry.start_reconfigure_flow(hass)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "reconfigure"
-    assert CONF_NAME not in result["data_schema"].schema
+    # The name cannot be changed; the other settings are in the options.
+    assert set(map(str, result["data_schema"].schema)) == {CONF_HOST, "api_version"}
 
     _answer_new_host(mock_charger)
     result = await hass.config_entries.flow.async_configure(
@@ -216,15 +214,8 @@ async def test_reconfigure(
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
-    assert entry.data == {
-        **MOCK_CONFIG_ENTRY_DATA,
-        **RECONFIGURE_INPUT,
-        CONF_MAX_CURRENT_LIMIT: 16,
-    }
+    assert entry.data == {**MOCK_CONFIG_ENTRY_DATA, **RECONFIGURE_INPUT}
     assert entry.title == CHARGER_NAME
-    # Reloaded with the new limit.
-    state = hass.states.get(f"number.goecharger_{CHARGER_NAME}_absolute_max_current")
-    assert state.attributes["max"] == 16
 
 
 async def test_reconfigure_shows_current_values(
@@ -240,8 +231,8 @@ async def test_reconfigure_shows_current_values(
         for key in result["data_schema"].schema
     }
     assert suggested[CONF_HOST] == MOCK_CONFIG_ENTRY_DATA[CONF_HOST]
-    # Entries without the setting allow 32 A.
-    assert suggested[CONF_MAX_CURRENT_LIMIT] == "32"
+    # Entries set up before the API setting existed use the API v1.
+    assert suggested["api_version"] == "v1"
 
 
 async def test_user_flow_not_a_charger(hass: HomeAssistant, mock_charger) -> None:

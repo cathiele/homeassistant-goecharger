@@ -29,6 +29,7 @@ from .coordinator import (
     async_get_coordinators,
     async_get_sensor_values,
     create_api,
+    entry_setting,
     update_interval_from_seconds,
 )
 
@@ -92,7 +93,7 @@ async def async_setup_entry(hass, config: GoeChargerConfigEntry):
         config,
         name,
         charger,
-        update_interval_from_seconds(config.data.get(CONF_SCAN_INTERVAL)),
+        update_interval_from_seconds(entry_setting(config, CONF_SCAN_INTERVAL)),
     )
     # Raises ConfigEntryNotReady if the charger cannot be reached; Home
     # Assistant then retries the setup in the background.

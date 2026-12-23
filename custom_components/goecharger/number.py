@@ -27,7 +27,7 @@ from .const import (
     DEFAULT_MAX_CURRENT_LIMIT,
     DOMAIN,
 )
-from .coordinator import GoeChargerConfigEntry, GoeChargerCoordinator
+from .coordinator import GoeChargerConfigEntry, GoeChargerCoordinator, entry_setting
 from .entity import GoeChargerEntity, async_remove_unsupported
 
 # One write at a time per platform: the charger handles one request at a time.
@@ -176,7 +176,7 @@ async def async_setup_entry(
         _create_numbers(
             config_entry.runtime_data,
             config_entry.data[CONF_NAME],
-            config_entry.data.get(CONF_MAX_CURRENT_LIMIT, DEFAULT_MAX_CURRENT_LIMIT),
+            entry_setting(config_entry, CONF_MAX_CURRENT_LIMIT, DEFAULT_MAX_CURRENT_LIMIT),
         )
     )
 
