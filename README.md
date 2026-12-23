@@ -45,7 +45,7 @@ go-eCharger models with the **local HTTP API v1 or v2**, e.g. go-eCharger HOME+ 
 
 On newer firmware the local APIs can be disabled: enable the **local HTTP API** (v1, v2 or both) in the go-e app (settings of the charger) before adding the charger. See [API v1 and API v2](#api-v1-and-api-v2).
 
-Tested with real data of hardware v3 / firmware 60.6 (see [tests/fixtures](tests/fixtures/README.md)). Recordings of other models are welcome, see [Opening an issue](#opening-an-issue).
+Tested with real data of hardware v4 / firmware 60.6 (see [tests/fixtures](tests/fixtures/README.md)). Recordings of other models are welcome, see [Opening an issue](#opening-an-issue).
 
 Not supported (yet): the go-e cloud.
 
@@ -356,7 +356,7 @@ The status of each charger is read every 20 seconds (see Poll interval under [Co
 - Some entities only exist with the API v2, see [API v1 and API v2](#api-v1-and-api-v2).
 - With the API v1 the charger does not report whether it is an 11 kW or a 22 kW model: set the highest current yourself (see [Configuration](#configuration)).
 - Hardware v2 with firmware 042: the max current set by the integration may not be shown by the charger ([#84](https://github.com/cathiele/homeassistant-goecharger/issues/84)).
-- Chargers with firmware 60.x (hardware v3 and v4) send no temperature via the API v1: the temperature sensors are unknown. Use the API v2 to get them.
+- Chargers with firmware 60.x send no temperature via the API v1 (checked with hardware v4): the temperature sensors are unknown. Use the API v2 to get them.
 - The charge limit set by the integration may not be shown in the go-e app ([#78](https://github.com/cathiele/homeassistant-goecharger/issues/78)).
 - PV surplus with data from Home Assistant is a beta: see [its section](#pv-surplus-with-data-from-home-assistant-beta).
 - Automatic discovery needs mDNS in the network of Home Assistant (not across VLANs without an mDNS repeater). Checked with firmware 60.6 (hardware v4); older chargers may not announce themselves: add them manually.
