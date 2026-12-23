@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
 from aiogoecharger import ApiVersion
 from homeassistant.components.number import (
@@ -18,6 +19,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 from homeassistant.util import slugify
 
 from .const import (
@@ -34,7 +36,7 @@ from .entity import GoeChargerEntity, async_remove_unsupported
 PARALLEL_UPDATES = 1
 
 
-def _max_current_limit(data: dict) -> int:
+def _max_current_limit(data: dict[str, Any]) -> int:
     """Return the highest max current the settings, cable and adapter allow."""
     limits = [data.get("charger_absolute_max_current") or 32]
     if data.get("cable_max_current"):
@@ -53,7 +55,7 @@ class GoeChargerNumberDescription(NumberEntityDescription):
     setter: str
     convert: Callable[[float], int | float]
     # Upper limit that depends on the charger's status.
-    max_value_fn: Callable[[dict], float] | None = None
+    max_value_fn: Callable[[dict[str, Any]], float] | None = None
     # Limited to the highest current the charger supports (16 A or 32 A).
     current: bool = False
     # Only with the API v2, if the charger reports the value
@@ -138,7 +140,9 @@ NUMBERS = (
 )
 
 
-def _supported(coordinator: GoeChargerCoordinator, description) -> bool:
+def _supported(
+    coordinator: GoeChargerCoordinator, description: GoeChargerNumberDescription
+) -> bool:
     if description.v2_only:
         return (
             coordinator.api.api_version is ApiVersion.V2
@@ -151,7 +155,7 @@ def _create_numbers(
     coordinator: GoeChargerCoordinator,
     chargerName: str,
     max_current_limit: int = DEFAULT_MAX_CURRENT_LIMIT,
-):
+) -> "list[GoeChargerNumber]":
     return [
         GoeChargerNumber(coordinator, chargerName, description, max_current_limit)
         for description in NUMBERS
@@ -181,11 +185,16 @@ async def async_setup_entry(
     )
 
 
-async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
+async def async_setup_platform(
+    hass: HomeAssistant,
+    config: ConfigType,
+    async_add_entities: AddEntitiesCallback,
+    discovery_info: DiscoveryInfoType | None = None,
+) -> None:
     """Set up the numbers of chargers from configuration.yaml."""
     if discovery_info is None:
         return
-    entities = []
+    entities: list[GoeChargerNumber] = []
     for charger in discovery_info[CONF_CHARGERS]:
         chargerName = charger[0][CONF_NAME]
         entities.extend(
@@ -225,12 +234,17 @@ class GoeChargerNumber(GoeChargerEntity, NumberEntity):
         From the variant the charger reports (API v2), otherwise from the
         setting (the API v1 does not report it).
         """
-        return {11: 16, 22: 32}.get(self.coordinator.variant, self._max_current_limit)
+        highest: dict[int | None, int] = {11: 16, 22: 32}
+        return highest.get(self.coordinator.variant, self._max_current_limit)
 
     @property
     def native_max_value(self) -> float:
         """Return the upper limit, which can depend on the charger."""
-        limits = [self.entity_description.native_max_value]
+        max_value = self.entity_description.native_max_value
+        if TYPE_CHECKING:
+            # Every number has an upper limit
+            assert max_value is not None
+        limits = [max_value]
         if self.entity_description.current:
             limits.append(self.highest_current)
         max_value_fn = self.entity_description.max_value_fn
