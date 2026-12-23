@@ -7,10 +7,10 @@ replaced by the script.
 
 | File | Hardware | Firmware | State |
 |---|---|---|---|
-| `status_v3_fw60.6_idle.json` | v3 | 60.6 | no car connected |
-| `status_v3_fw60.6_connected.json` | v3 | 60.6 | car connected, charging not allowed |
-| `status_v3_fw60.6_charging.json` | v3 | 60.6 | charging on one phase, 6 A |
-| `status_v3_fw60.6_charging_amx10.json` | v3 | 60.6 | charging on three phases after `goecharger.set_max_current` to 10 A |
+| `status_v4_fw60.6_idle.json` | v4 | 60.6 | no car connected |
+| `status_v4_fw60.6_connected.json` | v4 | 60.6 | car connected, charging not allowed |
+| `status_v4_fw60.6_charging.json` | v4 | 60.6 | charging on one phase, 6 A |
+| `status_v4_fw60.6_charging_amx10.json` | v4 | 60.6 | charging on three phases after `goecharger.set_max_current` to 10 A |
 
 Recordings of other hardware and firmware versions are welcome:
 

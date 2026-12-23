@@ -15,7 +15,7 @@ MOCK_CONFIG_ENTRY_DATA = {
 }
 
 # Status responses recorded from real chargers, see tests/fixtures/.
-FIXTURE_IDLE = "status_v3_fw60.6_idle.json"
-FIXTURE_CONNECTED = "status_v3_fw60.6_connected.json"
-FIXTURE_CHARGING = "status_v3_fw60.6_charging.json"
-FIXTURE_CHARGING_10A = "status_v3_fw60.6_charging_amx10.json"
+FIXTURE_IDLE = "status_v4_fw60.6_idle.json"
+FIXTURE_CONNECTED = "status_v4_fw60.6_connected.json"
+FIXTURE_CHARGING = "status_v4_fw60.6_charging.json"
+FIXTURE_CHARGING_10A = "status_v4_fw60.6_charging_amx10.json"
