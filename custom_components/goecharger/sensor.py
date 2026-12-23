@@ -47,7 +47,6 @@ PARALLEL_UPDATES = 0
 AMPERE = UnitOfElectricCurrent.AMPERE
 VOLT = UnitOfElectricPotential.VOLT
 KILO_WATT = UnitOfPower.KILO_WATT
-CARD_ID = 'Card ID'
 PERCENT = PERCENTAGE
 
 _LOGGER = logging.getLogger(__name__)
@@ -79,7 +78,7 @@ _sensorUnits: dict[str, dict[str, str | None]] = {
     'charger_absolute_max_current': {'unit': AMPERE},
     'cable_lock_mode': {'unit': None},
     'cable_max_current': {'unit': AMPERE},
-    'unlocked_by_card': {'unit': CARD_ID},
+    'unlocked_by_card': {'unit': None},
     'lf_l1': {'unit': PERCENT},
     'lf_l2': {'unit': PERCENT},
     'lf_l3': {'unit': PERCENT},

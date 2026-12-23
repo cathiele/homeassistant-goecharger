@@ -101,6 +101,8 @@ async def _setup(hass: HomeAssistant) -> None:
         ("charger_err", SensorDeviceClass.ENUM, None, "OK"),
         ("adapter", SensorDeviceClass.ENUM, None, "No Adapter"),
         ("firmware", None, None, "60.6"),
+        # A card number, not a measurement: shown as a timeline in the history
+        ("unlocked_by_card", None, None, "0"),
     ],
 )
 async def test_device_class(
