@@ -1,12 +1,14 @@
 import ipaddress
 import logging
 from datetime import timedelta
+from typing import TYPE_CHECKING, Any
 
 from aiogoecharger import GoeChargerError
 import voluptuous as vol
 
 from homeassistant import config_entries
-from homeassistant.core import callback
+from homeassistant.config_entries import ConfigFlowResult
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL
@@ -60,7 +62,7 @@ API_VERSION_SELECTOR = SelectSelector(
 )
 
 # Settings that can be changed later in the options
-OPTIONS_SCHEMA = {
+OPTIONS_SCHEMA: dict[vol.Marker, Any] = {
     vol.Optional(CONF_SCAN_INTERVAL, default=20): int,
     vol.Required(CONF_CORRECTION_FACTOR, default="1.0"): str,
     vol.Required(
@@ -69,14 +71,23 @@ OPTIONS_SCHEMA = {
 }
 
 # How to reach the charger: changed later with "Reconfigure"
-API_SCHEMA = {
+API_SCHEMA: dict[vol.Marker, Any] = {
     vol.Required(CONF_API_VERSION, default=DEFAULT_API_VERSION): API_VERSION_SELECTOR,
 }
 
 SETTINGS_SCHEMA = {**OPTIONS_SCHEMA, **API_SCHEMA}
 
 
-def _with_int_limit(info):
+def _form_schema(schema: dict[vol.Marker, Any]) -> Any:
+    """Return the schema of a form.
+
+    Home Assistant 2026.x types forms with probatio, 2025.11 with
+    voluptuous; at runtime both accept a voluptuous schema.
+    """
+    return vol.Schema(schema)
+
+
+def _with_int_limit(info: dict[str, Any]) -> dict[str, Any]:
     """Store the max current limit as number (the selector returns text)."""
     if CONF_MAX_CURRENT_LIMIT not in info:
         return info
@@ -101,7 +112,9 @@ class ApiNotSupported(Exception):
     """The charger answers, but not with the chosen API."""
 
 
-async def _async_request_serial_number(hass, host, api_setting=API_V1):
+async def _async_request_serial_number(
+    hass: HomeAssistant, host: str, api_setting: str = API_V1
+) -> str | None:
     """Return the serial number of the charger at host."""
     try:
         status = await async_get_sensor_values(
@@ -126,14 +139,21 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     """Config flow for go-eCharger setup."""
     VERSION = 1
 
+    # Host and name of a charger found in the network
+    _discovered: dict[str, str]
+
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry):
+    def async_get_options_flow(
+        config_entry: config_entries.ConfigEntry,
+    ) -> "OptionsFlowHandler":
         """Return the options flow: settings that do not change the connection."""
         return OptionsFlowHandler()
 
-    async def async_step_user(self, info):
-        errors = {}
+    async def async_step_user(
+        self, info: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
         if info is not None:
             _LOGGER.debug(info)
             if any(
@@ -160,7 +180,7 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="user", data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(
+                _form_schema(
                     {
                         vol.Required(CONF_HOST): str,
                         vol.Required(CONF_NAME): str,
@@ -173,7 +193,9 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             description_placeholders={"docs_url": DOCS_URL},
         )
 
-    async def async_step_zeroconf(self, discovery_info: ZeroconfServiceInfo):
+    async def async_step_zeroconf(
+        self, discovery_info: ZeroconfServiceInfo
+    ) -> ConfigFlowResult:
         """Handle a charger found in the network (mDNS, service _http._tcp).
 
         The charger announces its serial number, its name and the
@@ -198,6 +220,9 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             # A hostname is kept (it still finds the charger), and so is
             # another port (e.g. a proxy in between).
             new = _ip_and_port(host)
+            if TYPE_CHECKING:
+                # host is an IPv4 address (checked above)
+                assert new is not None
             if old is not None and old != new and old[1] == new[1]:
                 self.hass.config_entries.async_update_entry(
                     entry, data={**entry.data, CONF_HOST: host}
@@ -216,10 +241,12 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         }
         return await self.async_step_zeroconf_confirm()
 
-    async def async_step_zeroconf_confirm(self, info=None):
+    async def async_step_zeroconf_confirm(
+        self, info: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Ask for the name of a found charger and add it."""
         host = self._discovered[CONF_HOST]
-        errors = {}
+        errors: dict[str, str] = {}
         if info is not None:
             if any(
                 entry.data.get(CONF_NAME) == info[CONF_NAME]
@@ -254,14 +281,14 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="zeroconf_confirm",
             data_schema=self.add_suggested_values_to_schema(
-                vol.Schema({vol.Required(CONF_NAME): str}),
+                _form_schema({vol.Required(CONF_NAME): str}),
                 info or {CONF_NAME: self._discovered[CONF_NAME]},
             ),
             errors=errors,
             description_placeholders={"host": host},
         )
 
-    async def async_step_import(self, import_data):
+    async def async_step_import(self, import_data: dict[str, Any]) -> ConfigFlowResult:
         """Import a charger from configuration.yaml.
 
         The entities keep their IDs: they have the same unique IDs.
@@ -285,14 +312,16 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             },
         )
 
-    async def async_step_reconfigure(self, info=None):
+    async def async_step_reconfigure(
+        self, info: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Change the address and the API of a charger.
 
         The name cannot be changed: it is part of the entity IDs. The other
         settings are in the options.
         """
         entry = self._get_reconfigure_entry()
-        errors = {}
+        errors: dict[str, str] = {}
         if info is not None:
             try:
                 serial = await _async_request_serial_number(
@@ -318,7 +347,7 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
-                vol.Schema({vol.Required(CONF_HOST): str, **API_SCHEMA}),
+                _form_schema({vol.Required(CONF_HOST): str, **API_SCHEMA}),
                 info or current,
             ),
             errors=errors,
@@ -329,7 +358,9 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 class OptionsFlowHandler(config_entries.OptionsFlowWithReload):
     """Change the settings of a charger; the charger is reloaded."""
 
-    async def async_step_init(self, info=None):
+    async def async_step_init(
+        self, info: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         if info is not None:
             return self.async_create_entry(data=_with_int_limit(info))
 
@@ -346,6 +377,6 @@ class OptionsFlowHandler(config_entries.OptionsFlowWithReload):
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(OPTIONS_SCHEMA), current
+                _form_schema(OPTIONS_SCHEMA), current
             ),
         )
