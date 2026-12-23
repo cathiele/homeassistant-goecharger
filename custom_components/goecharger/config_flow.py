@@ -81,8 +81,8 @@ SETTINGS_SCHEMA = {**OPTIONS_SCHEMA, **API_SCHEMA}
 def _form_schema(schema: dict[vol.Marker, Any]) -> Any:
     """Return the schema of a form.
 
-    Home Assistant 2026.x types forms with probatio, 2025.11 with
-    voluptuous; at runtime both accept a voluptuous schema.
+    Home Assistant 2026.10 and newer types forms with probatio, older
+    versions with voluptuous; at runtime both accept a voluptuous schema.
     """
     return vol.Schema(schema)
 

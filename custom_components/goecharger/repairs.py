@@ -2,17 +2,13 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-from homeassistant.components.repairs import RepairsFlow
+from homeassistant.components.repairs import RepairsFlow, RepairsFlowResult
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
 from .const import API_AUTO, API_V1, API_V2, CONF_API_VERSION, DOMAIN
-
-if TYPE_CHECKING:
-    # Only for the type check: Home Assistant 2025.11 has no RepairsFlowResult.
-    from homeassistant.components.repairs import RepairsFlowResult
 
 
 class ApiVersionRepairFlow(RepairsFlow):

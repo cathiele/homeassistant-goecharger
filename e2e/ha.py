@@ -30,7 +30,7 @@ def summary() -> None:
 
 
 async def _body(response):
-    """JSON of the answer; text for errors (e.g. "400: Bad Request" on HA 2025.11)."""
+    """JSON of the answer; text for errors (e.g. "400: Bad Request")."""
     text = await response.text()
     try:
         return json.loads(text) if text else None
