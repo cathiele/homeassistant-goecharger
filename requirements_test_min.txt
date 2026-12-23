@@ -2,6 +2,6 @@
 # Keep pytest-homeassistant-custom-component in sync with it:
 # 0.13.336 = Home Assistant 2026.6.0
 pytest-homeassistant-custom-component==0.13.336
-aiogoecharger==0.2.2
+aiogoecharger==0.3.0
 # Only for tests/test_status.py: the sensors keep the values of goecharger
 goecharger==0.2.1

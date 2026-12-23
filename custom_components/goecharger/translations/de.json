@@ -69,14 +69,60 @@
                 "data": {
                     "scan_interval": "Abfrageintervall in Sekunden",
                     "correction_factor": "Korrekturfaktor für ungenaue Spannungsmessung",
-                    "max_current_limit": "Höchster Strom des Chargers"
+                    "max_current_limit": "Höchster Strom des Chargers",
+                    "pv_data": "PV-Daten aus Home Assistant senden (Beta)"
                 },
                 "data_description": {
                     "scan_interval": "Wie oft der Status vom Charger gelesen wird (mindestens 10 Sekunden).",
                     "correction_factor": "Faktor für die korrigierten Energie-Sensoren, z. B. 1.0 für keine Korrektur.",
-                    "max_current_limit": "16 A für 11-kW-Modelle, 32 A für 22-kW-Modelle. Die Zahl-Entitäten bieten keine höheren Ströme an. Nur mit der API v1 verwendet: Mit der API v2 meldet der Charger sein Modell selbst."
+                    "max_current_limit": "16 A für 11-kW-Modelle, 32 A für 22-kW-Modelle. Die Zahl-Entitäten bieten keine höheren Ströme an. Nur mit der API v1 verwendet: Mit der API v2 meldet der Charger sein Modell selbst.",
+                    "pv_data": "Der Charger regelt sein Laden mit PV-Überschuss (Eco mit PV-Überschuss) mit der Leistung deiner Sensoren für Netz, PV und Batterie, alle 5 Sekunden gesendet. Nur ohne go-e Controller oder Wechselrichter in der go-e-App und nicht zusammen mit evcc. Siehe README."
                 }
+            },
+            "pv_data": {
+                "title": "PV-Daten (Beta): Messung",
+                "description": "Wie werden Netz und Batterie in Home Assistant gemessen? Mehrere PV-Anlagen oder Batterien: zuerst mit dem Helfer «Sensorgruppe» (Typ Summe) zusammenfassen.",
+                "data": {
+                    "grid_mode": "Netz",
+                    "battery_mode": "Batterie"
+                }
+            },
+            "pv_data_sensors": {
+                "title": "PV-Daten (Beta): Sensoren",
+                "description": "Leistungssensoren (W oder kW). Der Charger erwartet: Netz Bezug positiv, Einspeisung negativ; Batterie Entladen positiv, Laden negativ.",
+                "data": {
+                    "grid_power": "Netzleistung",
+                    "grid_invert": "Vorzeichen der Netzleistung umkehren",
+                    "grid_import": "Netzbezug",
+                    "grid_export": "Einspeisung",
+                    "pv_power": "PV-Leistung (optional)",
+                    "battery_power": "Batterieleistung",
+                    "battery_invert": "Vorzeichen der Batterieleistung umkehren",
+                    "battery_charge": "Ladeleistung der Batterie",
+                    "battery_discharge": "Entladeleistung der Batterie"
+                },
+                "data_description": {
+                    "grid_power": "Positiv = Bezug, negativ = Einspeisung.",
+                    "grid_invert": "Ein, wenn dein Sensor die Einspeisung positiv zeigt.",
+                    "grid_import": "Positiv bei Bezug, sonst 0.",
+                    "grid_export": "Positiv bei Einspeisung, sonst 0.",
+                    "pv_power": "Produktion der PV-Anlage.",
+                    "battery_power": "Positiv = Entladen, negativ = Laden.",
+                    "battery_invert": "Ein, wenn dein Sensor das Laden positiv zeigt.",
+                    "battery_charge": "Positiv, während die Batterie lädt, sonst 0.",
+                    "battery_discharge": "Positiv, während die Batterie entlädt, sonst 0."
+                }
+            },
+            "pv_data_check": {
+                "title": "PV-Daten (Beta): Prüfen",
+                "description": "Aktuelle Werte, wie der Charger sie erhält:\n\n- Netz: **{grid} W** (positiv = Bezug, negativ = Einspeisung)\n- PV: **{pv} W**\n- Batterie: **{battery} W** (positiv = Entladen, negativ = Laden)\n- Daraus Hausverbrauch: **{house} W**\n\nIst ein Vorzeichen falsch, schliesse diesen Dialog und ändere die Sensoren oder die Option «Vorzeichen umkehren». Mit «Absenden» speichern."
             }
+        },
+        "error": {
+            "sensor_not_found": "Den Sensor gibt es nicht.",
+            "sensor_not_power": "Der Sensor hat keine Leistungseinheit (W, kW).",
+            "sensor_no_value": "Der Sensor hat gerade keinen Wert.",
+            "check_signs": "Der Hausverbrauch wäre negativ: Vorzeichen prüfen. Nochmals absenden, um trotzdem zu speichern."
         }
     },
     "entity": {
@@ -370,6 +416,18 @@
                     "initializing": "Lädt nicht: startet",
                     "failsafe_limit": "Lädt nicht: Sicherheitslimit"
                 }
+            },
+            "pv_data_grid": {
+                "name": "Empfangene PV-Daten: Netz"
+            },
+            "pv_data_pv": {
+                "name": "Empfangene PV-Daten: PV"
+            },
+            "pv_data_battery": {
+                "name": "Empfangene PV-Daten: Batterie"
+            },
+            "pv_data_age": {
+                "name": "Empfangene PV-Daten: Alter"
             }
         },
         "switch": {
@@ -398,6 +456,19 @@
                 "auto": "Automatisch",
                 "v1": "API v1",
                 "v2": "API v2"
+            }
+        },
+        "grid_mode": {
+            "options": {
+                "single": "Ein Sensor mit Vorzeichen (Bezug positiv)",
+                "split": "Zwei Sensoren: Bezug und Einspeisung (beide positiv)"
+            }
+        },
+        "battery_mode": {
+            "options": {
+                "none": "Keine Batterie",
+                "single": "Ein Sensor mit Vorzeichen (Entladen positiv)",
+                "split": "Zwei Sensoren: Laden und Entladen (beide positiv)"
             }
         }
     },

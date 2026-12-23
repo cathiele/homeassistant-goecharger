@@ -22,6 +22,7 @@ from .const import (
     DOMAIN,
     EXISTING_ENTRY_API_VERSION,
 )
+from .pv_data import PvDataSender
 from .status import UNKNOWN, to_sensor_values
 from .v2 import v2_values
 
@@ -32,6 +33,8 @@ DEFAULT_UPDATE_INTERVAL = timedelta(seconds=20)
 
 
 MAX_RECORDED_WRITES = 10
+# Sent every 5 seconds: not recorded, the PV data has its own diagnostics.
+UNRECORDED_SETTERS = frozenset({"async_set_pv_data"})
 
 
 def api_version_of(setting: str | None) -> ApiVersion | None:
@@ -89,7 +92,7 @@ class RecordingGoeCharger:
     def __getattr__(self, name: str) -> Any:
         """Return the library attribute, recording calls of setters."""
         attr = getattr(self._api, name)
-        if not (name.startswith("async_set") and callable(attr)):
+        if not (name.startswith("async_set") and callable(attr)) or name in UNRECORDED_SETTERS:
             return attr
 
         async def recorded_setter(*args: Any) -> Any:
@@ -159,6 +162,8 @@ class GoeChargerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._other_api_checked = False
         # Last status of the library, e.g. for values of the API v2
         self.charger_status: ChargerStatus | None = None
+        # Sends PV data from Home Assistant sensors (option, API v2)
+        self.pv_data_sender: PvDataSender | None = None
 
     @property
     def variant(self) -> int | None:

@@ -5,7 +5,7 @@ from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
-from aiogoecharger import CableLockMode, GoeChargerError
+from aiogoecharger import ApiVersion, CableLockMode, GoeChargerError
 import voluptuous as vol
 import ipaddress
 import logging
@@ -21,7 +21,8 @@ from homeassistant.helpers.discovery import async_load_platform
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import slugify
 
-from .const import DOMAIN, CONF_SERIAL, CONF_CHARGERS, CONF_CORRECTION_FACTOR, CONF_NAME, CHARGER_API, CONF_API_VERSION, API_V1, API_V2
+from .const import DOMAIN, CONF_SERIAL, CONF_CHARGERS, CONF_CORRECTION_FACTOR, CONF_NAME, CHARGER_API, CONF_API_VERSION, API_V1, API_V2, CONF_PV_DATA
+from .pv_data import PvDataSender
 
 from .coordinator import (
     DEFAULT_UPDATE_INTERVAL,
@@ -113,6 +114,12 @@ async def async_setup_entry(hass: core.HomeAssistant, config: GoeChargerConfigEn
         for entry in hass.config_entries.async_entries(DOMAIN)
     ):
         hass.config_entries.async_update_entry(config, unique_id=serial)
+
+    if entry_setting(config, CONF_PV_DATA, False) and charger.api_version is ApiVersion.V2:
+        coordinator.pv_data_sender = PvDataSender(
+            hass, name, charger, {**config.data, **config.options}
+        )
+        config.async_on_unload(coordinator.pv_data_sender.async_start())
 
     await hass.config_entries.async_forward_entry_setups(config, PLATFORMS)
 
