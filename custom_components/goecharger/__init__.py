@@ -1,6 +1,9 @@
 """go-eCharger integration"""
 
 import asyncio
+from collections.abc import Callable
+from datetime import timedelta
+from typing import Any
 
 from aiogoecharger import CableLockMode, GoeChargerError
 import voluptuous as vol
@@ -15,6 +18,7 @@ from homeassistant.config_entries import SOURCE_IMPORT
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.discovery import async_load_platform
+from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import slugify
 
 from .const import DOMAIN, CONF_SERIAL, CONF_CHARGERS, CONF_CORRECTION_FACTOR, CONF_NAME, CHARGER_API, CONF_API_VERSION, API_V1, API_V2
@@ -45,7 +49,7 @@ CHARGER_NAME_ATTR = "charger_name"
 PLATFORMS = ["sensor", "switch", "number", "select", "button"]
 
 
-def _to_int(value):
+def _to_int(value: Any) -> int:
     """Convert "16" and "16.0" (state of a number entity) to 16."""
     return int(float(value))
 
@@ -79,7 +83,7 @@ CONFIG_SCHEMA = vol.Schema(
 )
 
 
-async def async_setup_entry(hass, config: GoeChargerConfigEntry):
+async def async_setup_entry(hass: core.HomeAssistant, config: GoeChargerConfigEntry) -> bool:
     _LOGGER.debug("async_Setup_entry")
     _LOGGER.debug(repr(config.data))
 
@@ -128,7 +132,7 @@ def api_v2_issue_id(entry_id: str) -> str:
     return f"api_v2_available_{entry_id}"
 
 
-async def _async_check_api_v2(hass, config: GoeChargerConfigEntry) -> None:
+async def _async_check_api_v2(hass: core.HomeAssistant, config: GoeChargerConfigEntry) -> None:
     try:
         await async_get_sensor_values(
             create_api(hass, config.data[CONF_HOST], api_version_of(API_V2))
@@ -147,12 +151,17 @@ async def _async_check_api_v2(hass, config: GoeChargerConfigEntry) -> None:
     )
 
 
-async def async_unload_entry(hass, entry: GoeChargerConfigEntry):
+async def async_unload_entry(hass: core.HomeAssistant, entry: GoeChargerConfigEntry) -> bool:
     _LOGGER.debug(f"Unloading charger '{entry.data[CONF_NAME]}")
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
-async def _async_set_up_yaml_chargers(hass, config, chargers, scan_interval):
+async def _async_set_up_yaml_chargers(
+    hass: core.HomeAssistant,
+    config: ConfigType,
+    chargers: list[Any],
+    scan_interval: timedelta,
+) -> None:
     """Import the chargers from configuration.yaml into config entries.
 
     The entities keep their IDs: config entries use the same unique IDs. A
@@ -168,7 +177,7 @@ async def _async_set_up_yaml_chargers(hass, config, chargers, scan_interval):
         entry.data.get(CONF_NAME) for entry in hass.config_entries.async_entries(DOMAIN)
     }
 
-    async def async_import(charger):
+    async def async_import(charger: list[dict[str, Any]]) -> str | None:
         data = charger[0]
         if data[CONF_NAME] in imported:
             return None
@@ -188,7 +197,7 @@ async def _async_set_up_yaml_chargers(hass, config, chargers, scan_interval):
 
     reasons = await asyncio.gather(*(async_import(charger) for charger in chargers))
 
-    not_imported = []
+    not_imported: list[Any] = []
     for charger, reason in zip(chargers, reasons):
         name = charger[0][CONF_NAME]
         issue_id = f"yaml_import_failed_{slugify(name)}"
@@ -235,7 +244,7 @@ async def _async_set_up_yaml_chargers(hass, config, chargers, scan_interval):
     # Set up the chargers that were not imported from configuration.yaml,
     # as before.
     coordinators = hass.data[DOMAIN]["coordinators"]
-    chargerApi = {}
+    chargerApi: dict[str, RecordingGoeCharger] = {}
     for charger in not_imported:
         chargerName = charger[0][CONF_NAME]
         host = charger[0][CONF_HOST]
@@ -259,14 +268,14 @@ async def _async_set_up_yaml_chargers(hass, config, chargers, scan_interval):
         )
 
 
-async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
+async def async_setup(hass: core.HomeAssistant, config: ConfigType) -> bool:
     """Set up go-eCharger platforms and services."""
 
     _LOGGER.debug("async_setup")
     scan_interval = DEFAULT_UPDATE_INTERVAL
 
     hass.data[DOMAIN] = {}
-    chargers = []
+    chargers: list[Any] = []
     if DOMAIN in config:
         scan_interval = config[DOMAIN].get(CONF_SCAN_INTERVAL, DEFAULT_UPDATE_INTERVAL)
 
@@ -295,7 +304,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
     # (runtime_data).
     hass.data[DOMAIN]["coordinators"] = {}
 
-    async def async_refresh_chargers(chargerName=None):
+    async def async_refresh_chargers(chargerName: str | None = None) -> None:
         """Refresh the status of one charger or of all chargers."""
         coordinators = async_get_coordinators(hass)
         names = [chargerName] if chargerName else list(coordinators)
@@ -305,7 +314,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
                 # Not debounced: the new setting is shown at once.
                 await coordinator.async_refresh()
 
-    def resolve_value(value, attribute, convert):
+    def resolve_value(value: Any, attribute: str, convert: Callable[[str], Any]) -> Any:
         """Return a service value given as number, numeric string or entity ID."""
         if not isinstance(value, str):
             return value
@@ -339,7 +348,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
                 },
             ) from err
 
-    async def async_set_on_chargers(chargerNameInput, method, value):
+    async def async_set_on_chargers(chargerNameInput: str, method: str, value: Any) -> None:
         """Call a setter on one charger or, without a name, on all chargers."""
         chargers = {
             name: coordinator.api
@@ -372,7 +381,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
 
         await async_refresh_chargers(chargerNameInput)
 
-    async def async_handle_set_max_current(call):
+    async def async_handle_set_max_current(call: core.ServiceCall) -> None:
         """Handle the service call to set the max current."""
         maxCurrent = resolve_value(
             call.data.get(SET_MAX_CURRENT_ATTR, 32),  # TODO: dynamic based on chargers absolute_max-setting
@@ -384,7 +393,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
             call.data.get(CHARGER_NAME_ATTR, ''), "async_set_current", maxCurrent
         )
 
-    async def async_handle_set_absolute_max_current(call):
+    async def async_handle_set_absolute_max_current(call: core.ServiceCall) -> None:
         """Handle the service call to set the absolute max current."""
         absoluteMaxCurrent = resolve_value(
             call.data.get(SET_ABSOLUTE_MAX_CURRENT_ATTR, 16),
@@ -396,7 +405,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
             call.data.get(CHARGER_NAME_ATTR, ''), "async_set_absolute_max_current", absoluteMaxCurrent
         )
 
-    async def async_handle_set_cable_lock_mode(call):
+    async def async_handle_set_cable_lock_mode(call: core.ServiceCall) -> None:
         """Handle the service call to set the cable lock mode."""
         cableLockMode = resolve_value(
             call.data.get(SET_CABLE_LOCK_MODE_ATTR, 0), SET_CABLE_LOCK_MODE_ATTR, _to_int
@@ -410,7 +419,7 @@ async def async_setup(hass: core.HomeAssistant, config: dict) -> bool:
             call.data.get(CHARGER_NAME_ATTR, ''), "async_set_cable_lock_mode", cableLockModeEnum
         )
 
-    async def async_handle_set_charge_limit(call):
+    async def async_handle_set_charge_limit(call: core.ServiceCall) -> None:
         """Handle the service call to set charge limit."""
         chargeLimit = resolve_value(call.data.get(CHARGE_LIMIT, 0.0), CHARGE_LIMIT, float)
         chargeLimit = max(chargeLimit, 0)
