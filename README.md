@@ -50,7 +50,7 @@ Not supported (yet): the go-e cloud.
 
 ## Installation
 
-Requires Home Assistant 2025.11 or newer.
+Requires Home Assistant 2026.6 or newer.
 
 [![Open your Home Assistant instance and open this repository](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=cathiele&repository=homeassistant-goecharger&category=integration)
 

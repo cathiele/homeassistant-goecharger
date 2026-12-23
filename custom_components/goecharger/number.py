@@ -155,7 +155,7 @@ def _create_numbers(
     coordinator: GoeChargerCoordinator,
     chargerName: str,
     max_current_limit: int = DEFAULT_MAX_CURRENT_LIMIT,
-) -> "list[GoeChargerNumber]":
+) -> list[GoeChargerNumber]:
     return [
         GoeChargerNumber(coordinator, chargerName, description, max_current_limit)
         for description in NUMBERS

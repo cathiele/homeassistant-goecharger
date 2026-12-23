@@ -18,8 +18,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: "E2E Home Assistant 2025.11 (minimum)"
-            python-version: "3.13"
+          - name: "E2E Home Assistant 2026.6 (minimum)"
+            python-version: "3.14"
             requirements: "requirements_test_min.txt"
           - name: "E2E Home Assistant latest"
             python-version: "3.14"

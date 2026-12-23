@@ -81,8 +81,8 @@ SETTINGS_SCHEMA = {**OPTIONS_SCHEMA, **API_SCHEMA}
 def _form_schema(schema: dict[vol.Marker, Any]) -> Any:
     """Return the schema of a form.
 
-    Home Assistant 2026.x types forms with probatio, 2025.11 with
-    voluptuous; at runtime both accept a voluptuous schema.
+    Home Assistant 2026.10 and newer types forms with probatio, older
+    versions with voluptuous; at runtime both accept a voluptuous schema.
     """
     return vol.Schema(schema)
 
@@ -146,7 +146,7 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     @callback
     def async_get_options_flow(
         config_entry: config_entries.ConfigEntry,
-    ) -> "OptionsFlowHandler":
+    ) -> OptionsFlowHandler:
         """Return the options flow: settings that do not change the connection."""
         return OptionsFlowHandler()
 

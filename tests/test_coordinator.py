@@ -78,3 +78,6 @@ async def test_chargers_are_updated_independently(hass: HomeAssistant) -> None:
     coordinators = async_get_coordinators(hass)
     assert coordinators["charger1"].config_entry is not None
     assert coordinators["charger2"].config_entry is None
+    # Home Assistant shuts the coordinators from configuration.yaml down
+    # when it stops; the test stops before.
+    await coordinators["charger2"].async_shutdown()

@@ -14,11 +14,10 @@ jobs:
       matrix:
         include:
           # Keep in sync with "homeassistant" in hacs.json.
-          - name: "Home Assistant 2025.11 (minimum)"
-            python-version: "3.13"
+          - name: "Home Assistant 2026.6 (minimum)"
+            python-version: "3.14"
             requirements: "requirements_test_min.txt"
-          # Newest Home Assistant release with a test package; Home Assistant
-          # 2026.3 and newer require Python 3.14.
+          # Newest Home Assistant release with a test package.
           - name: "Home Assistant latest"
             python-version: "3.14"
             requirements: "requirements_test.txt"

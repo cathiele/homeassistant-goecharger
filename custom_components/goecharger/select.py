@@ -121,7 +121,7 @@ def _supported(
 
 def _create_selects(
     coordinator: GoeChargerCoordinator, chargerName: str
-) -> "list[GoeChargerSelect]":
+) -> list[GoeChargerSelect]:
     return [
         GoeChargerSelect(coordinator, chargerName, description)
         for description in SELECTS
