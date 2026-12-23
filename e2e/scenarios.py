@@ -526,6 +526,29 @@ async def charging(ha, s, charger, api):
     check(all(w.startswith(f"{api} ") for w in writes), f"{tag}: all writes via API {api}")
 
 
+async def v1_firmware_042(ha, s):
+    """Firmware 042 (hardware v2) changes amx, not amp, when the current is set (#84)."""
+    p, port, name = APIV1["p"], APIV1["port"], APIV1["name"]
+    tag = f"{name} like firmware 042"
+    await sim(s, port, plug=1, phases=3, reject="")
+    await setv(ha, f"switch.{p}_allow_charging", "on")
+    await setv(ha, f"number.{p}_max_current", 16)
+    await sim(s, port, fw042=1)  # amp and amx 16, as in #84
+    await refresh(ha, APIV1)
+
+    title(f"{tag}: max current 16 A -> 10 A -> 16 A")
+    for amps in (10, 16):
+        check(await setv(ha, f"number.{p}_max_current", amps) == 200, f"{tag}: set {amps} A")
+        state = await sim(s, port)
+        check(state["amx"] == amps and state["amp"] == 16,
+              f"{tag}: charger amx {state['amx']}, amp stays {state['amp']}")
+        check(await num(ha, f"number.{p}_max_current") == amps, f"{tag}: number {amps} A")
+        check(await num(ha, f"sensor.{p}_charger_max_current") == amps, f"{tag}: sensor {amps} A")
+        check(await num(ha, f"sensor.{p}_i_l1") == amps, f"{tag}: car draws {amps} A")
+    await sim(s, port, fw042=0)
+    await setv(ha, f"number.{p}_max_current", 6)
+
+
 async def max_of(ha, charger, key):
     state = await ha.state(f"number.{charger['p']}_{key}")
     return state["attributes"]["max"] if state else None
@@ -713,6 +736,7 @@ async def step_main(s):
 
     await charging(ha, s, APIV2, "v1")
     await charging(ha, s, APIV1, "v1")
+    await v1_firmware_042(ha, s)
 
     title("API v1 and v2 give the same values")
     await sim(s, APIV2["port"], plug=1, phases=3)
