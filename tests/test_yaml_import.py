@@ -266,3 +266,48 @@ def test_issue_translations(language: str) -> None:
     for key in ("yaml_import_cannot_connect", "yaml_import_already_configured"):
         assert placeholders(issues[key]["description"]) == {"charger_name", "host"}
         assert placeholders(issues[key]["title"]) == {"charger_name"}
+
+
+@pytest.mark.parametrize(("factor", "expected"), [("1.5", 1.5), ("abc", 1.0)])
+async def test_import_cannot_connect_correction_factor(
+    hass: HomeAssistant, mock_charger, caplog, factor: str, expected: float
+) -> None:
+    """Test the corrected sensors of a charger set up from configuration.yaml.
+
+    The correction factor is text in configuration.yaml; an invalid one is
+    treated as 1.0.
+    """
+    _unreachable(mock_charger)
+    await _setup_yaml(
+        hass,
+        {
+            DOMAIN: {
+                "chargers": [
+                    [
+                        {
+                            CONF_NAME: CHARGER_NAME,
+                            CONF_HOST: CHARGER_HOST,
+                            CONF_CORRECTION_FACTOR: factor,
+                        }
+                    ]
+                ]
+            }
+        },
+    )
+
+    # The charger answers again
+    status = load_status(FIXTURE_IDLE)
+    mock_charger.side_effect = lambda url, *args, **kwargs: answer(status)
+    await hass.data[DOMAIN]["coordinators"][CHARGER_NAME].async_refresh()
+    await hass.async_block_till_done()
+
+    def value(key: str) -> float:
+        return float(hass.states.get(f"sensor.goecharger_{CHARGER_NAME}_{key}").state)
+
+    assert value("energy_total_corrected") == pytest.approx(value("energy_total") * expected)
+    assert value("current_session_charged_energy_corrected") == pytest.approx(
+        value("current_session_charged_energy") * expected
+    )
+    assert ("can't parse correctionFactor" in caplog.text) is (factor == "abc")
+
+    await _shutdown_yaml_coordinators(hass)
