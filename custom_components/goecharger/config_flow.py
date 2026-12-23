@@ -1,3 +1,4 @@
+import ipaddress
 import logging
 from datetime import timedelta
 
@@ -6,6 +7,7 @@ import voluptuous as vol
 
 from homeassistant import config_entries
 from homeassistant.core import callback
+from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL
 from homeassistant.helpers.selector import (
@@ -79,6 +81,16 @@ def _with_int_limit(info):
     if CONF_MAX_CURRENT_LIMIT not in info:
         return info
     return {**info, CONF_MAX_CURRENT_LIMIT: int(info[CONF_MAX_CURRENT_LIMIT])}
+
+
+def _ip_and_port(host: str) -> tuple[str, int] | None:
+    """Return IPv4 address and port of host, None for a hostname."""
+    address, _, port = host.partition(":")
+    try:
+        ipaddress.IPv4Address(address)
+        return address, int(port or 80)
+    except ValueError:
+        return None
 
 
 class CannotConnect(Exception):
@@ -159,6 +171,94 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             ),
             errors=errors,
             description_placeholders={"docs_url": DOCS_URL},
+        )
+
+    async def async_step_zeroconf(self, discovery_info: ZeroconfServiceInfo):
+        """Handle a charger found in the network (mDNS, service _http._tcp).
+
+        The charger announces its serial number, its name and the
+        manufacturer go-e. A charger that is set up already gets its new IP
+        address, if it was set up with an IP address.
+        """
+        serial = str(discovery_info.properties.get("serial") or "")
+        if not serial:
+            return self.async_abort(reason="not_goecharger")
+        if discovery_info.ip_address.version != 4:
+            return self.async_abort(reason="not_ipv4_address")
+        host = str(discovery_info.ip_address)
+        if discovery_info.port not in (None, 80):
+            host = f"{host}:{discovery_info.port}"
+
+        await self.async_set_unique_id(serial)
+        entry = self.hass.config_entries.async_entry_for_domain_unique_id(
+            DOMAIN, serial
+        )
+        if entry is not None:
+            old = _ip_and_port(entry.data[CONF_HOST])
+            # A hostname is kept (it still finds the charger), and so is
+            # another port (e.g. a proxy in between).
+            new = _ip_and_port(host)
+            if old is not None and old != new and old[1] == new[1]:
+                self.hass.config_entries.async_update_entry(
+                    entry, data={**entry.data, CONF_HOST: host}
+                )
+                self.hass.config_entries.async_schedule_reload(entry.entry_id)
+            return self.async_abort(reason="already_configured")
+        # Set up without a unique ID (e.g. not reachable at the start)
+        self._async_abort_entries_match({CONF_HOST: host})
+
+        self._discovered = {
+            CONF_HOST: host,
+            CONF_NAME: str(discovery_info.properties.get("friendly_name") or ""),
+        }
+        self.context["title_placeholders"] = {
+            "name": self._discovered[CONF_NAME] or serial
+        }
+        return await self.async_step_zeroconf_confirm()
+
+    async def async_step_zeroconf_confirm(self, info=None):
+        """Ask for the name of a found charger and add it."""
+        host = self._discovered[CONF_HOST]
+        errors = {}
+        if info is not None:
+            if any(
+                entry.data.get(CONF_NAME) == info[CONF_NAME]
+                for entry in self._async_current_entries()
+            ):
+                errors[CONF_NAME] = "name_exists"
+            else:
+                try:
+                    serial = await _async_request_serial_number(
+                        self.hass, host, API_AUTO
+                    )
+                except CannotConnect:
+                    errors["base"] = "cannot_connect"
+                else:
+                    # The serial number of the API is the unique ID, as in
+                    # the manual setup.
+                    if serial and serial != self.unique_id:
+                        await self.async_set_unique_id(serial)
+                        self._abort_if_unique_id_configured()
+                    return self.async_create_entry(
+                        title=info[CONF_NAME],
+                        data={
+                            CONF_HOST: host,
+                            CONF_NAME: info[CONF_NAME],
+                            CONF_SCAN_INTERVAL: 20,
+                            CONF_CORRECTION_FACTOR: "1.0",
+                            CONF_MAX_CURRENT_LIMIT: DEFAULT_MAX_CURRENT_LIMIT,
+                            CONF_API_VERSION: API_AUTO,
+                        },
+                    )
+
+        return self.async_show_form(
+            step_id="zeroconf_confirm",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema({vol.Required(CONF_NAME): str}),
+                info or {CONF_NAME: self._discovered[CONF_NAME]},
+            ),
+            errors=errors,
+            description_placeholders={"host": host},
         )
 
     async def async_step_import(self, import_data):

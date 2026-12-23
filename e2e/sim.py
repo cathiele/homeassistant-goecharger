@@ -302,4 +302,5 @@ def make_app(c: Charger) -> web.Application:
 if __name__ == "__main__":
     port = int(sys.argv[1])
     charger = Charger(serial=f"9{port}", v2="v1only" not in sys.argv)
-    web.run_app(make_app(charger), host="127.0.0.1", port=port, print=None)
+    # 127.0.0.2: the same charger at another address (discovery test)
+    web.run_app(make_app(charger), host=["127.0.0.1", "127.0.0.2"], port=port, print=None)
