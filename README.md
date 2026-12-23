@@ -172,7 +172,7 @@ Each charger is a device with these entities. `<name>` is the name of the charge
 | `time.goecharger_<name>_daily_trip_time` | Daily Trip: departure time, in the time zone of the charger. API v2 only. |
 | `number.goecharger_<name>_daily_trip_energy` | Daily Trip: energy to charge until the departure, in kWh (0 to 100, 0.1 steps). API v2 only. |
 | `number.goecharger_<name>_eco_max_price` | Eco mode charges when the electricity price is below this price, in ct/kWh (-100 to 100, 0.1 steps). Needs a dynamic electricity tariff in the go-e app. API v2 only. |
-| `switch.goecharger_<name>_use_pv_surplus` | Eco mode also charges with PV surplus. The charger needs the PV data (go-e Controller or a supported inverter in the go-e app). API v2 only. |
+| `switch.goecharger_<name>_use_pv_surplus` | Eco mode also charges with PV surplus. The charger needs the PV data (go-e Controller, a supported inverter in the go-e app or [PV data from Home Assistant](#pv-surplus-with-data-from-home-assistant-beta)). API v2 only. |
 | `number.goecharger_<name>_pv_starting_power` | PV surplus in W from which eco mode starts charging (0 to 22,000 W, 10 W steps). API v2 only. |
 | `button.goecharger_<name>_restart` | Restarts the charger (configuration). It is unavailable for a few seconds. API v2 only. |
 
@@ -198,11 +198,11 @@ Each charger is a device with these entities. `<name>` is the name of the charge
 | `stop_mode` | Stop mode setting: `manual`, `kWh based` | |
 | `cable_lock_mode` | Cable lock mode setting: `0`, `1`, `2` (see the select) | |
 | `charger_access` | Access control: `free`, `rfid/app`, `cost based / automatic` | |
-| `unlocked_by_card` | Number of the RFID card used | |
+| `unlocked_by_card` | Number of the RFID card used (`0` = none) | |
 | `allowed_current` | Current the car may charge with now (after all limits). API v2 only. | A |
 | `charging_duration` | Duration of the current charging, or of the last one. API v2 only. | s |
 | `power_average` | Charging power averaged over 30 seconds. API v2 only. | W |
-| `session_energy_solar`, `session_energy_grid`, `session_energy_battery`, `session_energy_other` | Energy of the session by source. Only split with PV data (go-e Controller or a supported inverter); otherwise everything is `other`. API v2, firmware 60 and newer. | kWh |
+| `session_energy_solar`, `session_energy_grid`, `session_energy_battery`, `session_energy_other` | Energy of the session by source. Only split with PV data (go-e Controller, a supported inverter or [PV data from Home Assistant](#pv-surplus-with-data-from-home-assistant-beta)); otherwise everything is `other`. API v2, firmware 60 and newer. | kWh |
 | `cable_lock_status` | State of the cable lock: `unlocked`, `locked`, `unlock_failed`, `lock_failed`, `unlocked_power_outage`. API v2 only. | |
 | `charging_reason` | Why the charger charges or not, e.g. `pv_surplus`, `force_state_off`, `energy_limit` (charge limit reached), `scheduler`. API v2 only. | |
 
@@ -271,7 +271,7 @@ In eco mode with PV surplus, the charger itself decides when and with how much c
    - **Two sensors**, both positive: from the grid and to the grid; battery charging and discharging.
 3. Choose the sensors. Only power sensors (W, kW) are offered; each needs a value at the moment.
 4. Check the values: the last step shows what the charger will get and the house consumption that follows from it. If it is negative, a sign is probably wrong.
-5. In the go-e app, or with the entities of this integration: charging mode **eco** and **PV surplus** on (switch `use_pv_surplus`, start power `pv_starting_power`).
+5. In the go-e app, or with the entities of this integration: charging mode **eco** (`charging_mode`), **PV surplus** on (`use_pv_surplus`, start power `pv_starting_power`) and force charging **neutral** (`force_state`; with `off` the charger does not charge).
 
 Several PV systems or batteries: combine them first with the helper **Sensor group** (Settings → Devices & services → Helpers → Create helper → Group → Sensor group, type **Sum**).
 
@@ -368,9 +368,11 @@ The status of each charger is read every 20 seconds (see Poll interval under [Co
 Settings → Devices & services → go-eCharger → ⋮ (next to the charger) → **Download diagnostics**.
 
 The file contains:
+- `entry`, `options`: the settings of the charger
 - `status`: the values as shown by the sensors
 - `last_writes`: the last 10 settings sent to the charger (actions and entities) with time and result
-- `fixture`: the raw response of the charger (`http://<charger>/status`)
+- `fixture`: the raw response of the charger (`/status` with the API v1, `/api/status` with the API v2)
+- `pv_data`: with [PV data from Home Assistant](#pv-surplus-with-data-from-home-assistant-beta), the chosen sensors, the last values sent and the last problem
 
 Serial number, Wi-Fi name and keys, RFID cards, cloud credentials and the charger's address are removed. Please still look through the file before sharing it.
 
