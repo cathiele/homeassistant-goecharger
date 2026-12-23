@@ -384,7 +384,8 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
         correctionFactor = 1.0
         if CONF_CORRECTION_FACTOR in charger[0]:
             try:
-                correctionFactor = charger[0][CONF_CORRECTION_FACTOR]
+                # Text in configuration.yaml
+                correctionFactor = float(charger[0][CONF_CORRECTION_FACTOR])
             except:
                 _LOGGER.warning("can't parse correctionFactor. Using 1.0")
                 correctionFactor = 1.0
