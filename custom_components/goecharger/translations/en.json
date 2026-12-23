@@ -69,14 +69,60 @@
                 "data": {
                     "scan_interval": "Pollinterval in seconds",
                     "correction_factor": "correction Factor for incorrect Voltage measurement",
-                    "max_current_limit": "Highest current of the charger"
+                    "max_current_limit": "Highest current of the charger",
+                    "pv_data": "Send PV data from Home Assistant (beta)"
                 },
                 "data_description": {
                     "scan_interval": "How often the status is read from the charger (minimum 10 seconds).",
                     "correction_factor": "Factor applied to the corrected energy sensors, e.g. 1.0 for no correction.",
-                    "max_current_limit": "16 A for 11 kW models, 32 A for 22 kW models. The number entities do not offer higher currents. Only used with the API v1: with the API v2 the charger reports its model."
+                    "max_current_limit": "16 A for 11 kW models, 32 A for 22 kW models. The number entities do not offer higher currents. Only used with the API v1: with the API v2 the charger reports its model.",
+                    "pv_data": "The charger regulates its PV surplus charging (eco mode with PV surplus) with the power of your grid, PV and battery sensors, sent every 5 seconds. Only without a go-e Controller or inverter in the go-e app, and not together with evcc. See the README."
                 }
+            },
+            "pv_data": {
+                "title": "PV data (beta): measurement",
+                "description": "How are the grid and the battery measured in Home Assistant? Several PV systems or batteries: combine them first with a helper \"Sensor group\" (type sum).",
+                "data": {
+                    "grid_mode": "Grid",
+                    "battery_mode": "Battery"
+                }
+            },
+            "pv_data_sensors": {
+                "title": "PV data (beta): sensors",
+                "description": "Power sensors (W or kW). The charger expects: grid from the grid positive, to the grid negative; battery discharging positive, charging negative.",
+                "data": {
+                    "grid_power": "Grid power",
+                    "grid_invert": "Invert the sign of the grid power",
+                    "grid_import": "Power from the grid",
+                    "grid_export": "Power to the grid",
+                    "pv_power": "PV power (optional)",
+                    "battery_power": "Battery power",
+                    "battery_invert": "Invert the sign of the battery power",
+                    "battery_charge": "Battery charging power",
+                    "battery_discharge": "Battery discharging power"
+                },
+                "data_description": {
+                    "grid_power": "Positive = from the grid, negative = to the grid.",
+                    "grid_invert": "On if your sensor shows power to the grid as positive.",
+                    "grid_import": "Positive while power comes from the grid, else 0.",
+                    "grid_export": "Positive while power goes to the grid, else 0.",
+                    "pv_power": "Production of the PV system.",
+                    "battery_power": "Positive = discharging, negative = charging.",
+                    "battery_invert": "On if your sensor shows charging as positive.",
+                    "battery_charge": "Positive while the battery charges, else 0.",
+                    "battery_discharge": "Positive while the battery discharges, else 0."
+                }
+            },
+            "pv_data_check": {
+                "title": "PV data (beta): check",
+                "description": "Current values, as the charger gets them:\n\n- Grid: **{grid} W** (positive = from the grid, negative = to the grid)\n- PV: **{pv} W**\n- Battery: **{battery} W** (positive = discharging, negative = charging)\n- House consumption from this: **{house} W**\n\nIf a sign is wrong, close this dialog and change the sensors or the option \"Invert the sign\". Submit to save."
             }
+        },
+        "error": {
+            "sensor_not_found": "The sensor does not exist.",
+            "sensor_not_power": "The sensor has no unit of power (W, kW).",
+            "sensor_no_value": "The sensor has no value at the moment.",
+            "check_signs": "The house consumption would be negative: check the signs. Submit again to save anyway."
         }
     },
     "entity": {
@@ -370,6 +416,18 @@
                     "initializing": "Not charging: starting up",
                     "failsafe_limit": "Not charging: failsafe limit"
                 }
+            },
+            "pv_data_grid": {
+                "name": "PV data received: grid"
+            },
+            "pv_data_pv": {
+                "name": "PV data received: PV"
+            },
+            "pv_data_battery": {
+                "name": "PV data received: battery"
+            },
+            "pv_data_age": {
+                "name": "PV data received: age"
             }
         },
         "switch": {
@@ -398,6 +456,19 @@
                 "auto": "Automatic",
                 "v1": "API v1",
                 "v2": "API v2"
+            }
+        },
+        "grid_mode": {
+            "options": {
+                "single": "One sensor with a sign (from the grid positive)",
+                "split": "Two sensors: from the grid and to the grid (both positive)"
+            }
+        },
+        "battery_mode": {
+            "options": {
+                "none": "No battery",
+                "single": "One sensor with a sign (discharging positive)",
+                "split": "Two sensors: charging and discharging (both positive)"
             }
         }
     },

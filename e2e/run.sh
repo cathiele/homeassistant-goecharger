@@ -64,6 +64,7 @@ PY
 start
 sleep 8
 "$PY" scenarios.py main
+"$PY" scenarios.py pv_data
 "$PY" scenarios.py offline_start
 "$PY" scenarios.py before_restart
 stop

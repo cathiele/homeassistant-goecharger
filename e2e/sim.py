@@ -63,6 +63,10 @@ class Charger:
         self.fst = 1400.0  # eco mode: PV surplus in W to start charging
         self.att = 21600  # Daily Trip: departure in seconds since midnight
         self.ate = 18000  # Daily Trip: energy in Wh
+        self.ids: dict | None = None  # PV data (ids), kept for 10 s like the charger
+        self.ids_ms = 0.0  # rbt when it was received (inva)
+        self.ids_at = 0.0  # real time when it was received (rbt runs faster, SPEED)
+        self.ids_count = 0
         self.limit_wh = 18000.0  # stored charge limit
         self.limit_active = False
         self.ust = 0
@@ -186,6 +190,9 @@ class Charger:
             wh=self.wh, eto=self.eto, psm=self.psm, tma=[21.25, 16.5],
             modelStatus=self.reason(), pha=self.pha(), var=self.variant, lmo=self.lmo, awp=self.awp,
             fup=self.fup, fst=self.fst, att=self.att, ate=self.ate,
+            pgrid=(self.pv_data() or {}).get("pGrid"), ppv=(self.pv_data() or {}).get("pPv"),
+            pakku=(self.pv_data() or {}).get("pAkku"), dsrc="custom" if self.pv_data() else None,
+            inva=round(self.ids_ms) if self.pv_data() else None,
             # No PV data: the energy of the session is "other"
             whs=0, whg=0, whb=0, who=self.wh,
             cus=3 if self.plugged else 1,  # locked while a car is connected
@@ -202,7 +209,20 @@ class Charger:
         s["nrg"] = [VOLTAGE, VOLTAGE, VOLTAGE, 1.23, *currents, *powers, 0, sum(powers), *self.pf()]
         return s
 
+    def pv_data(self) -> dict | None:
+        """PV data that is not older than 10 s (the charger forgets it)."""
+        if self.ids is None or time.monotonic() - self.ids_at > 10:
+            return None
+        return self.ids
+
     def v2_set(self, key: str, value):
+        if key == "ids":
+            # Every 5 s: counted, not added to writes
+            if not isinstance(value, dict) or not isinstance(value.get("pGrid"), (int, float)):
+                return "ids: tried to set api key with invalid json"
+            self.ids, self.ids_ms, self.ids_at = value, self.uptime_ms, time.monotonic()
+            self.ids_count += 1
+            return True
         self.writes.append(f"v2 {key}={json.dumps(value)}")
         if key in self.reject:
             return "rejected"
@@ -285,7 +305,7 @@ def make_app(c: Charger) -> web.Application:
             "v1": c.v1_enabled, "v2": c.v2_enabled, "offline": c.offline, "car": c.car(),
             "plugged": c.plugged, "phases": c.phases, "amp": c.amp, "amx": c.amx, "ama": c.ama, "frc": c.frc,
             "limit_wh": c.limit_wh, "limit_active": c.limit_active, "wh": round(c.wh, 1),
-            "ust": c.ust, "variant": c.variant, "psm": c.psm, "lmo": c.lmo, "awp": c.awp, "fup": c.fup, "fst": c.fst, "att": c.att, "ate": c.ate, "restarts": c.restarts,
+            "ust": c.ust, "variant": c.variant, "psm": c.psm, "lmo": c.lmo, "awp": c.awp, "fup": c.fup, "fst": c.fst, "att": c.att, "ate": c.ate, "ids": c.pv_data(), "ids_count": c.ids_count, "restarts": c.restarts,
             "active_phases": c.active_phases(), "charging_s": round(c.charging_ms / 1000), "current": c.current(), "power_w": round(sum(c.phase_powers()), 1),
             "requests": c.requests, "writes": c.writes[-20:],
         })

@@ -29,6 +29,7 @@ Monitor and control a [go-eCharger](https://go-e.com) wallbox from Home Assistan
 - With the API v2: see why the charger charges or not
 - With the API v2: charging mode default, eco or Daily Trip, and the highest price for eco
 - With the API v2: charge with PV surplus in eco mode, from a set surplus
+- With the API v2 (beta): send the power of the grid, PV and battery from Home Assistant sensors to the charger, so it charges with PV surplus without a go-e Controller, see [PV surplus with data from Home Assistant](#pv-surplus-with-data-from-home-assistant-beta)
 - With the API v2: allowed current, charging duration and average power
 - With the API v2: energy of the session by source (PV, grid, battery, other)
 - With the API v2: state of the cable lock
@@ -114,6 +115,7 @@ The go-eCharger has two local HTTP APIs. Enable the one you use in the go-e app 
 | Energy by source | – | sensors `session_energy_solar`, `_grid`, `_battery`, `_other` |
 | Cable lock state | – | sensor `cable_lock_status` |
 | Wi-Fi signal, grid frequency | – | diagnostic sensors `wifi_signal`, `grid_frequency` |
+| PV data from Home Assistant (beta) | – | option, see [PV surplus with data from Home Assistant](#pv-surplus-with-data-from-home-assistant-beta) |
 
 Change the API: Settings → Devices & services → go-eCharger → ⋮ → **Reconfigure** → API of the charger.
 
@@ -125,7 +127,7 @@ Messages in Settings → System → **Repairs**:
 
 Settings → Devices & services → go-eCharger, next to the charger:
 
-- ⚙ **Configure** (options): poll interval, correction factor and highest current. The charger is reloaded with the new settings.
+- ⚙ **Configure** (options): poll interval, correction factor and highest current; with the API v2 also [PV data from Home Assistant](#pv-surplus-with-data-from-home-assistant-beta). The charger is reloaded with the new settings.
 - ⋮ → **Reconfigure**: host and API. The new address is checked before it is saved.
 
 The name cannot be changed: it is part of the entity IDs.
@@ -204,7 +206,7 @@ Each charger is a device with these entities. `<name>` is the name of the charge
 | `cable_lock_status` | State of the cable lock: `unlocked`, `locked`, `unlock_failed`, `lock_failed`, `unlocked_power_outage`. API v2 only. | |
 | `charging_reason` | Why the charger charges or not, e.g. `pv_surplus`, `force_state_off`, `energy_limit` (charge limit reached), `scheduler`. API v2 only. | |
 
-Diagnostic sensors (shown under "Diagnostic" on the device page): phases before and after the contactor (`pre_contactor_l1` … `post_contactor_l3`), temperatures of the single sensors (`charger_temp0` … `charger_temp3`), `adapter`, `wifi`, `wifi_enabled`, `wifi_ssid`, `firmware`, `serial_number`, `timezone_offset`, `timezone_dst_offset`; with the API v2 also `wifi_signal` (dBm) and `grid_frequency` (Hz).
+Diagnostic sensors (shown under "Diagnostic" on the device page): phases before and after the contactor (`pre_contactor_l1` … `post_contactor_l3`), temperatures of the single sensors (`charger_temp0` … `charger_temp3`), `adapter`, `wifi`, `wifi_enabled`, `wifi_ssid`, `firmware`, `serial_number`, `timezone_offset`, `timezone_dst_offset`; with the API v2 also `wifi_signal` (dBm) and `grid_frequency` (Hz), and with [PV data from Home Assistant](#pv-surplus-with-data-from-home-assistant-beta) `pv_data_grid`, `pv_data_pv`, `pv_data_battery` and `pv_data_age`.
 
 For new chargers, the phases before and after the contactor, the single temperatures, `firmware`, `serial_number`, `wifi_ssid`, `wifi_enabled`, the time zone offsets, `wifi_signal` and `grid_frequency` are disabled; enable them on the device page if needed (firmware and serial number are also shown in the device info).
 
@@ -248,13 +250,46 @@ data:
   max_current: 10
 ```
 
+## PV surplus with data from Home Assistant (beta)
+
+> [!CAUTION]
+> **Beta.** Tested with one charger (hardware v4, firmware 60.6) so far. Do not use it together with a go-e Controller, an inverter set up in the go-e app or another system that controls the charger (e.g. evcc). Feedback is welcome: please open an issue with the [diagnostics](#diagnostics) attached.
+
+In eco mode with PV surplus, the charger itself decides when and with how much current it charges. It needs the power at the grid connection, which it usually gets from a go-e Controller or a supported inverter. With this option, Home Assistant sends the values of your sensors instead (API key `ids`). The charger does the rest: start power, phase switching, minimum charging time and so on, as set in the go-e app.
+
+**Requirements**
+
+- API v2 (see [API v1 and API v2](#api-v1-and-api-v2)).
+- A sensor with the power at the grid connection (all phases together), in W or kW. Optionally sensors for the PV production and the home battery.
+- No go-e Controller or inverter in the go-e app, and no other system that controls the charger, e.g. evcc: they would work against each other.
+
+**Setting it up**
+
+1. Settings → Devices & services → go-eCharger → ⚙ **Configure**: switch on **Send PV data from Home Assistant**.
+2. Choose how the grid and the battery are measured:
+   - **One sensor with a sign**: grid from the grid positive and to the grid negative; battery discharging positive and charging negative. If your sensor shows it the other way round, switch on **Invert the sign**.
+   - **Two sensors**, both positive: from the grid and to the grid; battery charging and discharging.
+3. Choose the sensors. Only power sensors (W, kW) are offered; each needs a value at the moment.
+4. Check the values: the last step shows what the charger will get and the house consumption that follows from it. If it is negative, a sign is probably wrong.
+5. In the go-e app, or with the entities of this integration: charging mode **eco** and **PV surplus** on (switch `use_pv_surplus`, start power `pv_starting_power`).
+
+Several PV systems or batteries: combine them first with the helper **Sensor group** (Settings → Devices & services → Helpers → Create helper → Group → Sensor group, type **Sum**).
+
+**How it works**
+
+- The values are sent every 5 seconds. The charger keeps them for about 10 seconds.
+- If the grid value is missing (sensor `unavailable`, Home Assistant restarting), nothing is sent: after about 10 seconds the charger stops charging with PV surplus. This is logged once. A missing PV or battery value is left out.
+- The charger needs about a minute to start charging after the surplus is reached (it may simulate unplugging the car to wake it up).
+- Diagnostic sensors show what the charger received: `pv_data_grid`, `pv_data_pv`, `pv_data_battery` (W) and `pv_data_age` (s). They are updated with the poll interval.
+- The diagnostics contain the chosen sensors and the last values sent.
+
 ## Examples
 
 The examples use a charger named `wallbox`.
 
 ### Charge with solar surplus
 
-Adjusts the max current every minute to the power that is available: what is fed into the grid (`sensor.grid_export_power` in W, replace it with your sensor) plus what the car is charging with. 690 W per ampere is for 3-phase charging at 230 V; use 230 for 1-phase. With the API v2, set **Phase switching** to `one` to charge with less surplus (from 1.4 kW instead of 4.1 kW).
+With the API v2, [PV surplus with data from Home Assistant](#pv-surplus-with-data-from-home-assistant-beta) lets the charger do this itself. With the API v1, an automation can adjust the max current every minute to the power that is available: what is fed into the grid (`sensor.grid_export_power` in W, replace it with your sensor) plus what the car is charging with. 690 W per ampere is for 3-phase charging at 230 V; use 230 for 1-phase. With the API v2, set **Phase switching** to `one` to charge with less surplus (from 1.4 kW instead of 4.1 kW).
 
 ```yaml
 automation:
@@ -323,6 +358,7 @@ The status of each charger is read every 20 seconds (see Poll interval under [Co
 - Hardware v2 with firmware 042: the max current set by the integration may not be shown by the charger ([#84](https://github.com/cathiele/homeassistant-goecharger/issues/84)).
 - Chargers with firmware 60.x (hardware v3 and v4) send no temperature via the API v1: the temperature sensors are unknown. Use the API v2 to get them.
 - The charge limit set by the integration may not be shown in the go-e app ([#78](https://github.com/cathiele/homeassistant-goecharger/issues/78)).
+- PV surplus with data from Home Assistant is a beta: see [its section](#pv-surplus-with-data-from-home-assistant-beta).
 - Automatic discovery needs mDNS in the network of Home Assistant (not across VLANs without an mDNS repeater). Checked with firmware 60.6 (hardware v4); older chargers may not announce themselves: add them manually.
 
 ## Troubleshooting and reporting issues

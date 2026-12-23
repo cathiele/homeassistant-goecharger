@@ -994,7 +994,156 @@ async def _gone(ha, issue_id):
     return issue_id not in await ha.issues()
 
 
-STEPS = {"add": step_add, "main": step_main, "offline_start": step_offline_start,
+async def power(ha, entity_id, value, unit="W"):
+    """Set a power sensor (a state, like the sensor of another integration)."""
+    await ha.post(f"/api/states/{entity_id}", {
+        "state": str(value),
+        "attributes": {"unit_of_measurement": unit, "device_class": "power"},
+    })
+
+
+async def pv_options(ha, entry_id, pv_data, modes=None, sensors=None):
+    """Go through the options with PV data; return the results of the steps."""
+    _, r = await ha.post("/api/config/config_entries/options/flow", {"handler": entry_id})
+    url = f"/api/config/config_entries/options/flow/{r['flow_id']}"
+    fields = [f["name"] for f in r["data_schema"]]
+    current = {f["name"]: (f.get("description") or {}).get("suggested_value", f.get("default"))
+               for f in r["data_schema"] if f["name"] != "pv_data"}
+    results = {"init_fields": fields}
+    _, r = await ha.post(url, {**current, "pv_data": pv_data})
+    if r.get("step_id") != "pv_data":
+        results["end"] = r
+        return results
+    _, r = await ha.post(url, modes)
+    results["sensor_fields"] = [f["name"] for f in r.get("data_schema", [])]
+    _, r = await ha.post(url, sensors)
+    results["check"] = r
+    if r.get("step_id") == "pv_data_check":
+        # Saved on confirmation, also with the hint
+        _, r = await ha.post(url, {})
+    results["end"] = r
+    return results
+
+
+async def step_pv_data(s):
+    """PV data from Home Assistant sensors (ids, beta) with the API v2."""
+    ha = HA(s, token())
+    port, p = APIV2["port"], APIV2["p"]
+    e2 = (await entry(ha, APIV2))["entry_id"]
+    title("PV data: not offered with the API v1")
+    _, r = await reconfigure(ha, e2, api_version="v1")
+    check(await wait_api(ha, APIV2, "v1"), "API v1")
+    await wait_loaded(ha, APIV2)
+    r = await pv_options(ha, e2, False)
+    check("pv_data" not in r["init_fields"], f"no option with API v1: {r['init_fields']}")
+
+    _, r = await reconfigure(ha, e2, api_version="v2")
+    check(await wait_api(ha, APIV2, "v2"), "API v2")
+    await wait_loaded(ha, APIV2)
+
+    title("PV data: options (grid with two sensors, battery inverted)")
+    await power(ha, "sensor.e2e_grid_import", 0)
+    await power(ha, "sensor.e2e_grid_export", 1.2, "kW")
+    await power(ha, "sensor.e2e_pv", 2500)
+    await power(ha, "sensor.e2e_battery", 300)  # charging shown positive
+    await power(ha, "sensor.e2e_off", "unavailable")
+    sensors = {"grid_import": "sensor.e2e_grid_import", "grid_export": "sensor.e2e_grid_export",
+               "pv_power": "sensor.e2e_pv", "battery_power": "sensor.e2e_off", "battery_invert": True}
+    _, r = await ha.post("/api/config/config_entries/options/flow", {"handler": e2})
+    url = f"/api/config/config_entries/options/flow/{r['flow_id']}"
+    check("pv_data" in [f["name"] for f in r["data_schema"]], "option offered with API v2")
+    current = {f["name"]: (f.get("description") or {}).get("suggested_value", f.get("default"))
+               for f in r["data_schema"] if f["name"] != "pv_data"}
+    _, r = await ha.post(url, {**current, "pv_data": True})
+    check(r.get("step_id") == "pv_data", f"step modes: {r.get('step_id')}")
+    _, r = await ha.post(url, {"grid_mode": "split", "battery_mode": "single"})
+    fields = [f["name"] for f in r.get("data_schema", [])]
+    check(fields == ["grid_import", "grid_export", "pv_power", "battery_power", "battery_invert"],
+          f"sensor fields: {fields}")
+    _, r = await ha.post(url, sensors)
+    check(r.get("errors") == {"battery_power": "sensor_no_value"}, f"no value refused: {r.get('errors')}")
+    _, r = await ha.post(url, {**sensors, "battery_power": "sensor.e2e_battery"})
+    check(r.get("step_id") == "pv_data_check" and not r.get("errors"), f"check step: {r.get('errors')}")
+    check(r.get("description_placeholders") == {"grid": "-1200", "pv": "2500", "battery": "-300",
+                                                "house": "1000"},
+          f"values as the charger gets them: {r.get('description_placeholders')}")
+    _, r = await ha.post(url, {})
+    check(r.get("type") == "create_entry", f"saved: {r.get('type')}")
+    await wait_loaded(ha, APIV2)
+
+    title("PV data: sent every 5 seconds")
+
+    async def ids(expected):
+        async def ok():
+            return (await sim_state(s, port))["ids"] == expected
+        return await ha.wait(ok, 15, 0.5, what=f"ids = {expected}", refresh=False)
+    check(await ids({"pGrid": -1200.0, "pPv": 2500.0, "pAkku": -300.0}), "charger got the values")
+    count = (await sim_state(s, port))["ids_count"]
+    await asyncio.sleep(11)
+    sent = (await sim_state(s, port))["ids_count"] - count
+    check(2 <= sent <= 3, f"{sent} times in 11 s")
+    await power(ha, "sensor.e2e_grid_export", 0, "kW")
+    await power(ha, "sensor.e2e_grid_import", 800)
+    check(await ids({"pGrid": 800.0, "pPv": 2500.0, "pAkku": -300.0}), "new grid value sent")
+    check(await wait_num(ha, f"sensor.{p}_pv_data_grid", 800), "sensor: charger received 800 W")
+    check(await num(ha, f"sensor.{p}_pv_data_battery") == -300, "sensor: battery -300 W")
+    age = await num(ha, f"sensor.{p}_pv_data_age")
+    check(age is not None and 0 <= age <= 10, f"sensor: age {age} s")
+    check(((await ha.registry(f"sensor.{p}_pv_data_grid")) or {}).get("entity_category") == "diagnostic",
+          "sensors are diagnostic")
+    writes = (await diagnostics(ha, e2)).get("last_writes", [])
+    check(not [w for w in writes if "pv_data" in w["call"]], "not in last_writes")
+
+    title("PV data: grid sensor unavailable")
+    await power(ha, "sensor.e2e_grid_import", "unavailable")
+
+    async def problem():
+        d = (await diagnostics(ha, e2)).get("pv_data") or {}
+        return d.get("last_problem") == "no_grid_power"
+    check(await ha.wait(problem, 10, 0.5, what="no_grid_power", refresh=False),
+          "diagnostics: no grid power")
+    check(await ids(None), "charger forgot the data after 10 s")
+    check(await wait_value(ha, f"sensor.{p}_pv_data_grid", "unknown"), "sensor: unknown")
+    await power(ha, "sensor.e2e_grid_import", 500)
+    check(await ids({"pGrid": 500.0, "pPv": 2500.0, "pAkku": -300.0}), "sent again")
+    d = (await diagnostics(ha, e2)).get("pv_data") or {}
+    check(d.get("last_problem") is None and d.get("settings", {}).get("grid_mode") == "split",
+          f"diagnostics: {d.get('last_problem')}, settings")
+    check(d.get("last_sent") == {"grid": 500.0, "pv": 2500.0, "battery": -300.0},
+          f"diagnostics: last sent {d.get('last_sent')}")
+
+    title("PV data: one grid sensor in kW, wrong sign hinted")
+    await power(ha, "sensor.e2e_grid", 2.0, "kW")  # from the grid, shown positive
+    r = await pv_options(ha, e2, True, {"grid_mode": "single", "battery_mode": "none"},
+                         {"grid_power": "sensor.e2e_grid", "grid_invert": True})
+    check(r["sensor_fields"] == ["grid_power", "grid_invert", "pv_power"], f"fields {r['sensor_fields']}")
+    hint = r.get("check") or {}
+    check((hint.get("errors") or {}).get("base") == "check_signs"
+          and hint.get("description_placeholders", {}).get("house") == "-2000",
+          f"inverted by mistake: hint {hint.get('errors')}")
+    check(r["end"].get("type") == "create_entry", "saved anyway")
+    await wait_loaded(ha, APIV2)
+    check(await ids({"pGrid": -2000.0}), "-2000 W sent, no PV, no battery")
+    r = await pv_options(ha, e2, True, {"grid_mode": "single", "battery_mode": "none"},
+                         {"grid_power": "sensor.e2e_grid", "grid_invert": False, "pv_power": "sensor.e2e_pv"})
+    check(not (r.get("check") or {}).get("errors") and r["end"].get("type") == "create_entry",
+          "not inverted: no hint")
+    await wait_loaded(ha, APIV2)
+    check(await ids({"pGrid": 2000.0, "pPv": 2500.0}), "2 kW sent as 2000 W")
+
+    title("PV data: switched off")
+    r = await pv_options(ha, e2, False)
+    check(r["end"].get("type") == "create_entry", "saved")
+    await wait_loaded(ha, APIV2)
+    check(await ids(None), "nothing sent any more")
+    check(await ha.registry(f"sensor.{p}_pv_data_grid") is None, "sensors removed")
+
+    _, r = await reconfigure(ha, e2, api_version="v1")
+    check(await wait_api(ha, APIV2, "v1"), "back to API v1")
+    await wait_loaded(ha, APIV2)
+
+
+STEPS = {"add": step_add, "main": step_main, "pv_data": step_pv_data, "offline_start": step_offline_start,
          "before_restart": step_before_restart, "after_restart": step_after_restart,
          "remove": step_remove, "discovery": step_discovery}
 
