@@ -324,7 +324,7 @@ _v2Sensors = ['charging_reason', 'allowed_current', 'charging_duration', 'power_
 
 def _create_sensors_for_charger(
     chargerName: str, coordinator: GoeChargerCoordinator, correctionFactor: float
-) -> "list[GoeChargerSensor]":
+) -> list[GoeChargerSensor]:
     entities = []
 
     data = coordinator.data or {}

@@ -1,0 +1,2 @@
+# Python of the lowest supported Home Assistant (hacs.json)
+target-version = "py314"

@@ -1,7 +1,5 @@
 """Repairs: choose the API of a charger."""
 
-from __future__ import annotations
-
 from typing import Any
 
 from homeassistant.components.repairs import RepairsFlow, RepairsFlowResult

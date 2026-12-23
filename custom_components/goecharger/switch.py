@@ -35,7 +35,7 @@ def _v2_supported(coordinator: GoeChargerCoordinator, key: str) -> bool:
 
 def _v2_switches(
     coordinator: GoeChargerCoordinator, chargerName: str
-) -> "list[GoeChargerV2Switch]":
+) -> list[GoeChargerV2Switch]:
     return [
         GoeChargerV2Switch(coordinator, chargerName, key, setter)
         for key, setter in V2_SWITCHES.items()
