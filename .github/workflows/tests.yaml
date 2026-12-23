@@ -37,3 +37,21 @@ jobs:
         run: python -c "from homeassistant.const import __version__; print(__version__)"
       - name: Run tests
         run: python -m pytest
+
+  mypy:
+    name: "Type check (mypy)"
+    runs-on: "ubuntu-latest"
+    steps:
+      - uses: "actions/checkout@v7"
+      - uses: "actions/setup-python@v7"
+        with:
+          python-version: "3.14"
+      - name: Install dependencies
+        # The types of the latest Home Assistant, as Home Assistant core
+        # checks its integrations.
+        run: |
+          python -m pip install -r requirements_test.txt
+          constraints=$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')
+          python -m pip install -r requirements_test.txt -r requirements_mypy.txt -c "$constraints"
+      - name: Run mypy
+        run: python -m mypy

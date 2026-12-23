@@ -7,6 +7,7 @@ from homeassistant.components.select import SelectEntity, SelectEntityDescriptio
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 from homeassistant.util import slugify
 
 from aiogoecharger import ApiVersion, CableLockMode, StopMode
@@ -106,7 +107,9 @@ SELECTS = (
 )
 
 
-def _supported(coordinator: GoeChargerCoordinator, description) -> bool:
+def _supported(
+    coordinator: GoeChargerCoordinator, description: GoeChargerSelectDescription
+) -> bool:
     v2 = coordinator.api.api_version is ApiVersion.V2
     if description.v1_only:
         return not v2
@@ -116,7 +119,9 @@ def _supported(coordinator: GoeChargerCoordinator, description) -> bool:
     return True
 
 
-def _create_selects(coordinator: GoeChargerCoordinator, chargerName: str):
+def _create_selects(
+    coordinator: GoeChargerCoordinator, chargerName: str
+) -> "list[GoeChargerSelect]":
     return [
         GoeChargerSelect(coordinator, chargerName, description)
         for description in SELECTS
@@ -142,11 +147,16 @@ async def async_setup_entry(
     )
 
 
-async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
+async def async_setup_platform(
+    hass: HomeAssistant,
+    config: ConfigType,
+    async_add_entities: AddEntitiesCallback,
+    discovery_info: DiscoveryInfoType | None = None,
+) -> None:
     """Set up the selects of chargers from configuration.yaml."""
     if discovery_info is None:
         return
-    entities = []
+    entities: list[GoeChargerSelect] = []
     for charger in discovery_info[CONF_CHARGERS]:
         chargerName = charger[0][CONF_NAME]
         entities.extend(

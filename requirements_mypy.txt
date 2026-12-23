@@ -1,0 +1,2 @@
+# Type check (mypy.ini), with requirements_test.txt
+mypy==2.5.0

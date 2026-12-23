@@ -1,5 +1,8 @@
 """Base entity for go-eCharger."""
 
+from collections.abc import Iterable
+from typing import Any
+
 from aiogoecharger import GoeChargerError
 
 from homeassistant.core import HomeAssistant, callback
@@ -14,7 +17,7 @@ from .v2 import model_name
 
 @callback
 def async_remove_unsupported(
-    hass: HomeAssistant, platform: str, charger_name: str, keys
+    hass: HomeAssistant, platform: str, charger_name: str, keys: Iterable[str]
 ) -> None:
     """Remove entities the API of the charger does not support.
 
@@ -27,7 +30,7 @@ def async_remove_unsupported(
             registry.async_remove(entity_id)
 
 
-class GoeChargerEntity(CoordinatorEntity):
+class GoeChargerEntity(CoordinatorEntity[GoeChargerCoordinator]):
     """Entity of one charger, updated by its coordinator.
 
     The name of the entity is translated (translation_key) and shown after
@@ -59,7 +62,7 @@ class GoeChargerEntity(CoordinatorEntity):
         """Return True if the charger's status is known."""
         return super().available and self.coordinator.data is not None
 
-    async def async_write_setting(self, method: str, *args) -> None:
+    async def async_write_setting(self, method: str, *args: Any) -> None:
         """Write a setting with a library setter and refresh the status."""
         try:
             await getattr(self.coordinator.api, method)(*args)
