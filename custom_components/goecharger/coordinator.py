@@ -116,6 +116,13 @@ def _format_arg(arg) -> str:
     return repr(arg)
 
 
+def entry_setting(entry: ConfigEntry, key: str, default=None):
+    """Return a setting of a charger: from the options, else from the setup."""
+    if key in entry.options:
+        return entry.options[key]
+    return entry.data.get(key, default)
+
+
 def update_interval_from_seconds(seconds) -> timedelta:
     """Return the update interval for a configured number of seconds."""
     try:

@@ -24,6 +24,7 @@ from homeassistant.components.sensor import (
 
 
 from .const import CONF_CHARGERS, DOMAIN, CONF_NAME, CONF_CORRECTION_FACTOR
+from .coordinator import entry_setting
 from .entity import GoeChargerEntity, async_remove_unsupported
 from .v2 import CABLE_LOCK_STATES, CHARGING_REASONS
 from .status import (
@@ -349,9 +350,9 @@ async def async_setup_entry(
     chargerName = config[CONF_NAME]
 
     correctionFactor = 1.0
-    if CONF_CORRECTION_FACTOR in config:
+    if (setting := entry_setting(config_entry, CONF_CORRECTION_FACTOR)) is not None:
         try:
-            correctionFactor = float(config[CONF_CORRECTION_FACTOR])
+            correctionFactor = float(setting)
         except:
             correctionFactor = 1.0 
 

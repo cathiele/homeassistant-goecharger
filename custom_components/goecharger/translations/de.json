@@ -24,19 +24,13 @@
             },
             "reconfigure": {
                 "title": "go-eCharger neu konfigurieren",
-                "description": "Adresse und Einstellungen des Chargers ändern. Der Name kann nicht geändert werden. Hilfe: {docs_url}",
+                "description": "Adresse und API des Chargers ändern. Der Name kann nicht geändert werden; die übrigen Einstellungen sind in den Optionen. Hilfe: {docs_url}",
                 "data": {
                     "host": "Hostname oder IP-Address im lokalen Netzwerk",
-                    "scan_interval": "Abfrageintervall in Sekunden",
-                    "correction_factor": "Korrekturfaktor für ungenaue Spannungsmessung",
-                    "max_current_limit": "Höchster Strom des Chargers",
                     "api_version": "API des Chargers"
                 },
                 "data_description": {
                     "host": "IP-Adresse oder Hostname des Chargers. Die lokale HTTP-API (API v1) muss in der go-e App aktiviert sein.",
-                    "scan_interval": "Wie oft der Status vom Charger gelesen wird (mindestens 10 Sekunden).",
-                    "correction_factor": "Faktor für die korrigierten Energie-Sensoren, z. B. 1.0 für keine Korrektur.",
-                    "max_current_limit": "16 A für 11-kW-Modelle, 32 A für 22-kW-Modelle. Die Zahl-Entitäten bieten keine höheren Ströme an. Nur mit der API v1 verwendet: Mit der API v2 meldet der Charger sein Modell selbst.",
                     "api_version": "Automatisch verwendet die API v2, wenn der Charger sie hat (ab Hardware v3), sonst die API v1. Mit API v1 bleibt alles wie bisher; die API muss in der go-e App aktiviert sein."
                 }
             }
@@ -51,6 +45,24 @@
             "cannot_connect": "Keine Verbindung zum Charger. Bitte Adresse prüfen und ob die lokale HTTP-API (API v1) aktiviert ist.",
             "name_exists": "Ein Charger mit diesem Namen ist bereits eingerichtet.",
             "api_not_supported": "Der Charger antwortet nicht mit dieser API. Aktiviere sie in der go-e App oder wähle eine andere API."
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "title": "Optionen des go-eChargers",
+                "description": "Einstellungen des Chargers. Adresse oder API änderst du mit «Neu konfigurieren».",
+                "data": {
+                    "scan_interval": "Abfrageintervall in Sekunden",
+                    "correction_factor": "Korrekturfaktor für ungenaue Spannungsmessung",
+                    "max_current_limit": "Höchster Strom des Chargers"
+                },
+                "data_description": {
+                    "scan_interval": "Wie oft der Status vom Charger gelesen wird (mindestens 10 Sekunden).",
+                    "correction_factor": "Faktor für die korrigierten Energie-Sensoren, z. B. 1.0 für keine Korrektur.",
+                    "max_current_limit": "16 A für 11-kW-Modelle, 32 A für 22-kW-Modelle. Die Zahl-Entitäten bieten keine höheren Ströme an. Nur mit der API v1 verwendet: Mit der API v2 meldet der Charger sein Modell selbst."
+                }
+            }
         }
     },
     "entity": {

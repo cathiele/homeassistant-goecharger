@@ -150,6 +150,7 @@ async def async_get_config_entry_diagnostics(
     if coordinator is None:
         return {
             "entry": async_redact_data(dict(entry.data), TO_REDACT),
+            "options": async_redact_data(dict(entry.options), TO_REDACT),
             "entry_state": entry.state.value,
             "coordinator": None,
             "status": {},
@@ -163,6 +164,7 @@ async def async_get_config_entry_diagnostics(
     ]
     return {
         "entry": async_redact_data(dict(entry.data), TO_REDACT),
+        "options": async_redact_data(dict(entry.options), TO_REDACT),
         "entry_state": entry.state.value,
         "coordinator": {
             "last_update_success": coordinator.last_update_success,

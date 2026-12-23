@@ -72,6 +72,7 @@ async def test_diagnostics(hass: HomeAssistant, mock_charger) -> None:
 
     assert result["entry"]["host"] == REDACTED
     assert result["entry"]["name"] == CHARGER_NAME
+    assert result["options"] == {}
     assert result["coordinator"] == {
         "last_update_success": True,
         "update_interval": "0:00:20",

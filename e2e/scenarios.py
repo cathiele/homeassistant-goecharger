@@ -49,6 +49,16 @@ async def reconfigure(ha, entry_id, **changes):
     return current, result
 
 
+async def options(ha, entry_id, **changes):
+    """Change the options (poll interval, correction factor, highest current)."""
+    _, r = await ha.post("/api/config/config_entries/options/flow", {"handler": entry_id})
+    current = {f["name"]: (f.get("description") or {}).get("suggested_value", f.get("default"))
+               for f in r["data_schema"]}
+    _, result = await ha.post(f"/api/config/config_entries/options/flow/{r['flow_id']}",
+                              {**{k: v for k, v in current.items() if v is not None}, **changes})
+    return current, result
+
+
 async def fix(ha, issue_id, step):
     _, r = await ha.post("/api/repairs/issues/fix", {"handler": "goecharger", "issue_id": issue_id})
     if r.get("type") != "menu":
@@ -531,8 +541,10 @@ async def highest_current(ha, s):
     """11 kW (16 A) or 22 kW (32 A): reported with API v2, the setting with v1."""
     c, port = APIV2, APIV2["port"]
     e = await entry(ha, c)
-    await reconfigure(ha, e["entry_id"], api_version="v2", max_current_limit="16")
+    await reconfigure(ha, e["entry_id"], api_version="v2")
     await wait_api(ha, c, "v2")
+    await options(ha, e["entry_id"], max_current_limit="16")
+    await wait_loaded(ha, c)
 
     title("11 kW / 22 kW with API v2: reported by the charger")
     await sim(s, port, variant=22)
@@ -548,20 +560,22 @@ async def highest_current(ha, s):
     await sim(s, port, variant=11)
     check(await wait_max(ha, c, "absolute_max_current", 16), "11 kW: absolute max current up to 16 A")
     check(await setv(ha, f"number.{c['p']}_absolute_max_current", 20) != 200, "11 kW: 20 A refused")
-    await reconfigure(ha, e["entry_id"], max_current_limit="32")
+    await options(ha, e["entry_id"], max_current_limit="32")
     await wait_loaded(ha, c)
     check(await wait_max(ha, c, "absolute_max_current", 16), "11 kW with setting 32 A: still 16 A (charger wins)")
 
     title("11 kW / 22 kW with API v1: the setting")
     await sim(s, port, variant=22)
-    await reconfigure(ha, e["entry_id"], api_version="v1", max_current_limit="16")
+    await options(ha, e["entry_id"], max_current_limit="16")
+    await wait_loaded(ha, c)
+    await reconfigure(ha, e["entry_id"], api_version="v1")
     await wait_api(ha, c, "v1")
     check(await wait_max(ha, c, "absolute_max_current", 16), "setting 16 A: up to 16 A")
     check(await max_of(ha, c, "max_current") == 16, "setting 16 A: max current up to 16 A")
     check(await setv(ha, f"number.{c['p']}_absolute_max_current", 20) != 200, "setting 16 A: 20 A refused")
     check(await setv(ha, f"number.{c['p']}_max_current", 17) != 200, "setting 16 A: max current 17 A refused")
     check(await setv(ha, f"number.{c['p']}_max_current", 16) == 200, "setting 16 A: 16 A accepted")
-    await reconfigure(ha, e["entry_id"], max_current_limit="32")
+    await options(ha, e["entry_id"], max_current_limit="32")
     await wait_loaded(ha, c)
     check(await wait_max(ha, c, "absolute_max_current", 32), "setting 32 A: up to 32 A")
     check(await setv(ha, f"number.{c['p']}_absolute_max_current", 20) == 200, "setting 32 A: 20 A accepted")
@@ -569,7 +583,7 @@ async def highest_current(ha, s):
     check(await max_of(ha, c, "max_current") == 20, "max current at most the cable (20 A)")
     await setv(ha, f"number.{c['p']}_max_current", 6)
     await setv(ha, f"number.{c['p']}_absolute_max_current", 16)
-    await reconfigure(ha, e["entry_id"], max_current_limit="16")
+    await options(ha, e["entry_id"], max_current_limit="16")
     await wait_loaded(ha, c)
     await sim(s, port, variant=11)
     d = await diagnostics(ha, e["entry_id"])
@@ -658,13 +672,31 @@ async def step_main(s):
     await charging(ha, s, APIV2, "v2")
     await v2_features(ha, s)
 
-    title(f"Reconfigure {APIV2['name']}: API v1, 32 A, poll interval")
-    current, r = await reconfigure(ha, e2["entry_id"], api_version="v1", max_current_limit="32",
-                                   scan_interval=15)
-    check(current["api_version"] == "auto" and current["host"] == "127.0.0.1:8702",
-          f"form shows current settings: {current}")
+    title(f"Reconfigure {APIV2['name']}: API v1")
+    current, r = await reconfigure(ha, e2["entry_id"], api_version="v1")
+    check(current == {"host": "127.0.0.1:8702", "api_version": "auto"},
+          f"form shows the address and the API: {current}")
     check(r.get("reason") == "reconfigure_successful", f"{r.get('reason')}")
     check(await wait_api(ha, APIV2, "v1"), "API v1")
+    await wait_loaded(ha, APIV2)
+
+    title(f"Options of {APIV2['name']}: 32 A, poll interval, correction factor")
+    current, r = await options(ha, e2["entry_id"], max_current_limit="32", scan_interval=15,
+                               correction_factor="1.5")
+    check(current == {**{k: SETTINGS[k] for k in ("scan_interval", "correction_factor")},
+                      "max_current_limit": SETTINGS["max_current_limit"]},
+          f"form shows the settings of the setup: {current}")
+    check(r.get("type") == "create_entry", f"options saved: {r.get('type')}")
+    await wait_loaded(ha, APIV2)
+    d = await diagnostics(ha, e2["entry_id"])
+    check(d.get("coordinator", {}).get("update_interval") == "0:00:15",
+          f"poll interval 15 s: {d.get('coordinator')}")
+
+    async def corrected():
+        total = await num(ha, f"sensor.{APIV2['p']}_energy_total")
+        value = await num(ha, f"sensor.{APIV2['p']}_energy_total_corrected")
+        return bool(total) and value is not None and near(value / total, 1.5, 0.001)
+    check(await ha.wait(corrected, 30, 0.5, what="corrected x 1.5"), "corrected energy x 1.5")
     check(await wait_value(ha, f"select.{APIV2['p']}_stop_mode", "manual"), "stop mode select back")
     check(set(await entities_of(ha, e2["entry_id"])) == set(before),
           "same entity IDs as before (entities of the API v2 removed)")
@@ -672,8 +704,11 @@ async def step_main(s):
     state = await ha.state(f"number.{APIV2['p']}_absolute_max_current")
     check(state["attributes"]["max"] == 32, "absolute max current up to 32 A")
     e2 = await entry(ha, APIV2)
-    _, r = await reconfigure(ha, e2["entry_id"], max_current_limit="16", scan_interval=10)
-    check(r.get("reason") == "reconfigure_successful", "back to 16 A")
+    current, r = await options(ha, e2["entry_id"], max_current_limit="16", scan_interval=10,
+                               correction_factor="1.0")
+    check(current["max_current_limit"] == "32" and current["scan_interval"] == 15,
+          f"form shows the options: {current}")
+    check(r.get("type") == "create_entry", "back to 16 A")
     await wait_loaded(ha, APIV2)
 
     await charging(ha, s, APIV2, "v1")

@@ -119,7 +119,12 @@ Messages in Settings → System → **Repairs**:
 
 ### Changing the settings
 
-Settings → Devices & services → go-eCharger → ⋮ next to the charger → **Reconfigure**: host, poll interval, correction factor, highest current and API. The name cannot be changed.
+Settings → Devices & services → go-eCharger, next to the charger:
+
+- ⚙ **Configure** (options): poll interval, correction factor and highest current. The charger is reloaded with the new settings.
+- ⋮ → **Reconfigure**: host and API. The new address is checked before it is saved.
+
+The name cannot be changed: it is part of the entity IDs.
 
 ### configuration.yaml (deprecated)
 

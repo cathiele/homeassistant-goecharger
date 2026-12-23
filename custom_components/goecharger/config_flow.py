@@ -5,6 +5,7 @@ from aiogoecharger import GoeChargerError
 import voluptuous as vol
 
 from homeassistant import config_entries
+from homeassistant.core import callback
 
 from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL
 from homeassistant.helpers.selector import (
@@ -13,7 +14,12 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
 )
 
-from .coordinator import api_version_of, async_get_sensor_values, create_api
+from .coordinator import (
+    api_version_of,
+    async_get_sensor_values,
+    create_api,
+    entry_setting,
+)
 from .const import (
     API_AUTO,
     API_V1,
@@ -51,18 +57,27 @@ API_VERSION_SELECTOR = SelectSelector(
     )
 )
 
-SETTINGS_SCHEMA = {
+# Settings that can be changed later in the options
+OPTIONS_SCHEMA = {
     vol.Optional(CONF_SCAN_INTERVAL, default=20): int,
     vol.Required(CONF_CORRECTION_FACTOR, default="1.0"): str,
     vol.Required(
         CONF_MAX_CURRENT_LIMIT, default=str(DEFAULT_MAX_CURRENT_LIMIT)
     ): MAX_CURRENT_LIMIT_SELECTOR,
+}
+
+# How to reach the charger: changed later with "Reconfigure"
+API_SCHEMA = {
     vol.Required(CONF_API_VERSION, default=DEFAULT_API_VERSION): API_VERSION_SELECTOR,
 }
+
+SETTINGS_SCHEMA = {**OPTIONS_SCHEMA, **API_SCHEMA}
 
 
 def _with_int_limit(info):
     """Store the max current limit as number (the selector returns text)."""
+    if CONF_MAX_CURRENT_LIMIT not in info:
+        return info
     return {**info, CONF_MAX_CURRENT_LIMIT: int(info[CONF_MAX_CURRENT_LIMIT])}
 
 
@@ -98,6 +113,12 @@ async def _async_request_serial_number(hass, host, api_setting=API_V1):
 class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     """Config flow for go-eCharger setup."""
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        """Return the options flow: settings that do not change the connection."""
+        return OptionsFlowHandler()
 
     async def async_step_user(self, info):
         errors = {}
@@ -165,9 +186,10 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_reconfigure(self, info=None):
-        """Change the address and settings of a charger.
+        """Change the address and the API of a charger.
 
-        The name cannot be changed: it is part of the entity IDs.
+        The name cannot be changed: it is part of the entity IDs. The other
+        settings are in the options.
         """
         entry = self._get_reconfigure_entry()
         errors = {}
@@ -188,10 +210,7 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 )
 
         current = {
-            **entry.data,
-            CONF_MAX_CURRENT_LIMIT: str(
-                entry.data.get(CONF_MAX_CURRENT_LIMIT, DEFAULT_MAX_CURRENT_LIMIT)
-            ),
+            CONF_HOST: entry.data[CONF_HOST],
             CONF_API_VERSION: entry.data.get(
                 CONF_API_VERSION, EXISTING_ENTRY_API_VERSION
             ),
@@ -199,9 +218,34 @@ class ConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
-                vol.Schema({vol.Required(CONF_HOST): str, **SETTINGS_SCHEMA}),
+                vol.Schema({vol.Required(CONF_HOST): str, **API_SCHEMA}),
                 info or current,
             ),
             errors=errors,
             description_placeholders={"docs_url": DOCS_URL},
+        )
+
+
+class OptionsFlowHandler(config_entries.OptionsFlowWithReload):
+    """Change the settings of a charger; the charger is reloaded."""
+
+    async def async_step_init(self, info=None):
+        if info is not None:
+            return self.async_create_entry(data=_with_int_limit(info))
+
+        entry = self.config_entry
+        current = {
+            CONF_SCAN_INTERVAL: entry_setting(entry, CONF_SCAN_INTERVAL, 20),
+            CONF_CORRECTION_FACTOR: str(
+                entry_setting(entry, CONF_CORRECTION_FACTOR, "1.0")
+            ),
+            CONF_MAX_CURRENT_LIMIT: str(
+                entry_setting(entry, CONF_MAX_CURRENT_LIMIT, DEFAULT_MAX_CURRENT_LIMIT)
+            ),
+        }
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema(OPTIONS_SCHEMA), current
+            ),
         )
