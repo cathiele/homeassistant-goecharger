@@ -21,7 +21,7 @@ from custom_components.goecharger.coordinator import async_get_coordinators
 from custom_components.goecharger.number import _max_current_limit
 from custom_components.goecharger.select import SELECTS
 
-from .conftest import load_status
+from .conftest import answer, apply_payload, load_status
 from .const import CHARGER_HOST, CHARGER_NAME, FIXTURE_IDLE, MOCK_CONFIG_ENTRY_DATA
 
 MAX_CURRENT = f"number.goecharger_{CHARGER_NAME}_max_current"
@@ -285,3 +285,26 @@ def test_select_translations(language: str, description) -> None:
     ]["state"]
     assert set(states) == set(description.options)
     assert set(description.values) == set(description.states) == set(states)
+
+
+async def test_max_current_firmware_042(hass: HomeAssistant, mock_charger) -> None:
+    """Test the max current shows the current set, also if amp stays (#84).
+
+    Firmware 042 (hardware v2) only changes amx, not amp, when the
+    integration sets the current; values from the diagnostics in #84.
+    """
+    status = {**load_status(FIXTURE_IDLE), "amp": "16", "amx": "16", "ama": "16"}
+    mock_charger.side_effect = lambda url, *args, **kwargs: answer(apply_payload(status, url))
+    await _setup(hass)
+    assert hass.states.get(MAX_CURRENT).state == "16"
+
+    await hass.services.async_call(
+        "number",
+        SERVICE_SET_VALUE,
+        {ATTR_ENTITY_ID: MAX_CURRENT, ATTR_VALUE: 10},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+
+    assert status["amp"] == "16"
+    assert hass.states.get(MAX_CURRENT).state == "10"

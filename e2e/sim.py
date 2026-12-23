@@ -6,10 +6,13 @@
 - Charge limit like the real charger: API v1 dwo (0.1 kWh) + stp (2 = stop at
   limit); API v2 dwo (Wh, null = no limit). Both views share the limit.
 - Allow charging: API v1 alw (0/1) <-> API v2 frc (1 = off, 0 = neutral).
+- Current (API v1): amx (not written to flash) also changes amp, as
+  firmware 60.x does. With fw042=1 like firmware 042 (hardware v2): amx is
+  separate, amp stays; the charger charges with amx while it is above 0.
 - Control (not part of the go-e API):
   GET /sim/state
   GET /sim/set?v1=0|1&v2=0|1&plug=0|1&phases=1|3&variant=11|22&wh=<Wh>
-               &reject=<key,key>&offline=0|1
+               &reject=<key,key>&offline=0|1&fw042=0|1
 - Fake personal data (SSID, IP, card names, serial, cloud token) to check the
   anonymization of the diagnostics.
 
@@ -50,6 +53,8 @@ class Charger:
         self.down_until = 0.0  # restarting (API v2 rst)
         self.variant = 11  # kW; only the API v2 reports it (var)
         self.amp = 6
+        self.fw042 = False  # firmware 042: amx does not change amp
+        self.amx = 0
         self.ama = 16
         self.frc = 0  # 0 neutral, 1 off, 2 on
         self.lmo = 3  # charging mode (API v2): 3 default, 4 eco, 5 next trip
@@ -74,8 +79,11 @@ class Charger:
     def charging(self) -> bool:
         return self.plugged and self.frc != 1 and not self.finished
 
+    def set_current(self) -> int:
+        return self.amx if self.fw042 and self.amx else self.amp
+
     def current(self) -> float:
-        return min(self.amp, self.ama, CABLE_MAX) if self.charging() else 0
+        return min(self.set_current(), self.ama, CABLE_MAX) if self.charging() else 0
 
     def active_phases(self) -> int:
         return {1: 1, 2: 3}.get(self.psm, self.phases)
@@ -123,7 +131,7 @@ class Charger:
         s = copy.deepcopy(self.v1_base)
         currents, powers = self.phase_currents(), self.phase_powers()
         s.update(
-            car=str(self.car()), amp=str(self.amp), amx=str(self.amp), ama=str(self.ama),
+            car=str(self.car()), amp=str(self.amp), amx=str(self.amx if self.fw042 else self.amp), ama=str(self.ama),
             alw="0" if self.frc == 1 else "1", ust=str(self.ust), cbl=str(CABLE_MAX),
             stp="2" if self.limit_active else "0", dwo=str(round(self.limit_wh / 100)),
             dws=str(round(self.wh * 360)), eto=str(round(self.eto / 100)),
@@ -140,8 +148,11 @@ class Charger:
         self.writes.append(f"v1 {key}={value}")
         if key in self.reject:
             return  # the charger keeps the old value
-        if key in ("amp", "amx"):
+        if key == "amx" and self.fw042:
+            self.amx = int(value)
+        elif key in ("amp", "amx"):
             self.amp = int(value)
+            self.amx = int(value)
         elif key == "ama":
             self.ama = int(value)
         elif key == "alw":
@@ -262,7 +273,7 @@ def make_app(c: Charger) -> web.Application:
         c.tick()
         return web.json_response({
             "v1": c.v1_enabled, "v2": c.v2_enabled, "offline": c.offline, "car": c.car(),
-            "plugged": c.plugged, "phases": c.phases, "amp": c.amp, "ama": c.ama, "frc": c.frc,
+            "plugged": c.plugged, "phases": c.phases, "amp": c.amp, "amx": c.amx, "ama": c.ama, "frc": c.frc,
             "limit_wh": c.limit_wh, "limit_active": c.limit_active, "wh": round(c.wh, 1),
             "ust": c.ust, "variant": c.variant, "psm": c.psm, "lmo": c.lmo, "awp": c.awp, "fup": c.fup, "fst": c.fst, "restarts": c.restarts,
             "active_phases": c.active_phases(), "charging_s": round(c.charging_ms / 1000), "current": c.current(), "power_w": round(sum(c.phase_powers()), 1),
@@ -277,6 +288,9 @@ def make_app(c: Charger) -> web.Application:
                         q[key] == "1")
         if "plug" in q:
             c.finished = False
+        if "fw042" in q:
+            c.fw042 = q["fw042"] == "1"
+            c.amx = c.amp
         if "phases" in q:
             c.phases = int(q["phases"])
         if "psm" in q:
