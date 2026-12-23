@@ -255,3 +255,17 @@ async def test_highest_current_from_variant(
 
     state = hass.states.get("number.goecharger_new_absolute_max_current")
     assert state.attributes["max"] == expected
+
+
+async def test_reconfigure_api_v2_not_supported(hass: HomeAssistant, chargers) -> None:
+    """An old charger cannot be reconfigured to the API v2; the form says why."""
+    entry = await _add(hass, "old", CHARGER_HOST, "v1")
+    result = await entry.start_reconfigure_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"host": CHARGER_HOST, "api_version": "v2"}
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"api_version": "api_not_supported"}
+    assert entry.data["api_version"] == "v1"
