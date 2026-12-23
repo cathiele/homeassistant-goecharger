@@ -11,8 +11,9 @@ with HACS.
 
 ## References
 
-- [Integration Quality Scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/)
-  and its [rules](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules)
+- [Integration Quality Scale](https://contributors.home-assistant.io/core/quality-scale/)
+  and its [rules](https://contributors.home-assistant.io/core/quality-scale/rules/);
+  the status of each rule is in `custom_components/goecharger/quality_scale.yaml`
 - Home Assistant skill [`ha-integration-knowledge`](https://github.com/home-assistant/core/blob/dev/.claude/skills/ha-integration-knowledge/SKILL.md)
 - [Home Assistant developer docs](https://developers.home-assistant.io/)
 - go-e API v1: [goecharger/go-eCharger-API-v1](https://github.com/goecharger/go-eCharger-API-v1)
@@ -55,6 +56,8 @@ with HACS.
 ### Other
 
 - No protocol code here: requests and parsing belong in `aiogoecharger`.
+- Settings: how the charger is reached (address, API) in "Reconfigure";
+  everything else in the options.
 - Values that only the API v2 has: create the entity only with the API v2
   (and if the charger reports the value), remove it otherwise.
 - Never commit personal data (serial number, SSID, MAC, IP, RFID cards,
@@ -83,6 +86,10 @@ with HACS.
 - Change an existing test only when the change makes it fail on purpose. A
   failing test means something broke until proven otherwise.
 - New behaviour gets new tests; where it makes sense also an E2E section.
+- Coverage: every module above 95 %, the config flow at 100 %, including
+  error paths.
+- When a change affects a quality scale rule, update its status in
+  `quality_scale.yaml` in the same PR.
 - Lint the changed files with `ruff`; add no new findings.
 
 ## Contributions
@@ -94,4 +101,8 @@ with HACS.
 - A feature includes its tests, translations (en, de), icons and README.
 - Updating `aiogoecharger` is its own `chore:` PR: `manifest.json` and both
   test requirement files together.
-- Do not force-push a branch after review has started.
+- Branches that build on each other (a chain) are rebased after each squash
+  merge upstream, without changing their content. Otherwise prefer new
+  commits over force-pushes once review has started.
+- A branch that only exists for a test on hardware (e.g. a test version in
+  `manifest.json`) is never opened as a PR.
