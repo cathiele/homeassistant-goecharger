@@ -70,4 +70,5 @@ stop
 start
 "$PY" scenarios.py after_restart
 "$PY" scenarios.py remove
+"$PY" scenarios.py discovery
 echo "Log: $WORK/ha.log"
