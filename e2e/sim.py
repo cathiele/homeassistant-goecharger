@@ -57,10 +57,12 @@ class Charger:
         self.amx = 0
         self.ama = 16
         self.frc = 0  # 0 neutral, 1 off, 2 on
-        self.lmo = 3  # charging mode (API v2): 3 default, 4 eco, 5 next trip
+        self.lmo = 3  # charging mode (API v2): 3 default, 4 eco, 5 Daily Trip
         self.awp = 3.0  # eco mode: highest price in ct/kWh
         self.fup = False  # eco mode: use PV surplus
         self.fst = 1400.0  # eco mode: PV surplus in W to start charging
+        self.att = 21600  # Daily Trip: departure in seconds since midnight
+        self.ate = 18000  # Daily Trip: energy in Wh
         self.limit_wh = 18000.0  # stored charge limit
         self.limit_active = False
         self.ust = 0
@@ -183,7 +185,7 @@ class Charger:
             ust=self.ust, cbl=CABLE_MAX, dwo=self.limit_wh if self.limit_active else None,
             wh=self.wh, eto=self.eto, psm=self.psm, tma=[21.25, 16.5],
             modelStatus=self.reason(), pha=self.pha(), var=self.variant, lmo=self.lmo, awp=self.awp,
-            fup=self.fup, fst=self.fst,
+            fup=self.fup, fst=self.fst, att=self.att, ate=self.ate,
             # No PV data: the energy of the session is "other"
             whs=0, whg=0, whb=0, who=self.wh,
             cus=3 if self.plugged else 1,  # locked while a car is connected
@@ -220,6 +222,14 @@ class Charger:
             self.fst = float(value)
         elif key == "awp":
             self.awp = float(value)
+        elif key == "att":
+            if not 0 <= int(value) < 86400:
+                return "value out of range"
+            self.att = int(value)
+        elif key == "ate":
+            if int(value) < 0:
+                return "value out of range"
+            self.ate = int(value)
         elif key == "lmo":
             if int(value) not in (3, 4, 5):
                 return "value out of range"
@@ -275,7 +285,7 @@ def make_app(c: Charger) -> web.Application:
             "v1": c.v1_enabled, "v2": c.v2_enabled, "offline": c.offline, "car": c.car(),
             "plugged": c.plugged, "phases": c.phases, "amp": c.amp, "amx": c.amx, "ama": c.ama, "frc": c.frc,
             "limit_wh": c.limit_wh, "limit_active": c.limit_active, "wh": round(c.wh, 1),
-            "ust": c.ust, "variant": c.variant, "psm": c.psm, "lmo": c.lmo, "awp": c.awp, "fup": c.fup, "fst": c.fst, "restarts": c.restarts,
+            "ust": c.ust, "variant": c.variant, "psm": c.psm, "lmo": c.lmo, "awp": c.awp, "fup": c.fup, "fst": c.fst, "att": c.att, "ate": c.ate, "restarts": c.restarts,
             "active_phases": c.active_phases(), "charging_s": round(c.charging_ms / 1000), "current": c.current(), "power_w": round(sum(c.phase_powers()), 1),
             "requests": c.requests, "writes": c.writes[-20:],
         })

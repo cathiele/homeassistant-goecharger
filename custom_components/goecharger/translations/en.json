@@ -95,6 +95,9 @@
             },
             "charge_limit": {
                 "name": "Charge limit"
+            },
+            "daily_trip_energy": {
+                "name": "Daily Trip: energy"
             }
         },
         "select": {
@@ -126,7 +129,7 @@
                 "state": {
                     "default": "Default (charge at once)",
                     "eco": "Eco (low price, PV surplus)",
-                    "next_trip": "Next trip"
+                    "next_trip": "Daily Trip"
                 }
             },
             "force_state": {
@@ -375,6 +378,11 @@
             },
             "allow_charging": {
                 "name": "Charging allowed"
+            }
+        },
+        "time": {
+            "daily_trip_time": {
+                "name": "Daily Trip: departure"
             }
         }
     },

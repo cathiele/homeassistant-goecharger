@@ -9,6 +9,9 @@
             },
             "charge_limit": {
                 "default": "mdi:battery-charging-high"
+            },
+            "daily_trip_energy": {
+                "default": "mdi:car-clock"
             }
         },
         "select": {
@@ -154,6 +157,11 @@
                 "state": {
                     "off": "mdi:ev-plug-type2"
                 }
+            }
+        },
+        "time": {
+            "daily_trip_time": {
+                "default": "mdi:clock-end"
             }
         }
     }

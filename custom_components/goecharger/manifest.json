@@ -13,7 +13,7 @@
     "aiogoecharger"
   ],
   "requirements": [
-    "aiogoecharger==0.2.1"
+    "aiogoecharger==0.2.2"
   ],
   "version": "0.33.3",
   "zeroconf": [

@@ -137,6 +137,20 @@ NUMBERS = (
         mode=NumberMode.BOX,
         v2_only=True,
     ),
+    GoeChargerNumberDescription(
+        key="daily_trip_energy",
+        translation_key="daily_trip_energy",
+        value_key="daily_trip_energy",
+        setter="async_set_daily_trip_energy",
+        convert=float,
+        native_min_value=0,
+        native_max_value=100,
+        native_step=0.1,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=NumberDeviceClass.ENERGY,
+        mode=NumberMode.BOX,
+        v2_only=True,
+    ),
 )
 
 
