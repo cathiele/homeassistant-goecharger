@@ -15,5 +15,13 @@
   "requirements": [
     "aiogoecharger==0.2.0"
   ],
-  "version": "0.32.0"
+  "version": "0.32.0",
+  "zeroconf": [
+    {
+      "type": "_http._tcp.local.",
+      "properties": {
+        "manufacturer": "go-e"
+      }
+    }
+  ]
 }

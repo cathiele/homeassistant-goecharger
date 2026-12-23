@@ -1,6 +1,7 @@
 {
     "config": {
         "title": "Add go-eCharger",
+        "flow_title": "{name}",
         "step": {
             "user": {
                 "title": "go-eCharger Setup",
@@ -33,13 +34,26 @@
                     "host": "IP address or hostname of the charger. The local HTTP API (API v1) must be enabled in the go-e app.",
                     "api_version": "Automatic uses the API v2 if the charger has it (hardware v3 and newer), otherwise the API v1. Choose API v1 to keep using it; the API must be enabled in the go-e app."
                 }
+            },
+            "zeroconf_confirm": {
+                "title": "go-eCharger found",
+                "description": "A go-eCharger was found at {host}. Choose a name to add it; the other settings use their defaults and can be changed later in the options.",
+                "data": {
+                    "name": "Unique name of the charger"
+                },
+                "data_description": {
+                    "name": "It is used in the entity IDs, e.g. sensor.goecharger_wallbox_car_status for the name wallbox."
+                }
             }
         },
         "abort": {
             "already_configured": "This charger is already configured.",
             "wrong_charger": "The charger at this address is a different charger (other serial number).",
             "reconfigure_successful": "The charger has been reconfigured.",
-            "cannot_connect": "Unable to connect to the charger."
+            "cannot_connect": "Unable to connect to the charger.",
+            "not_goecharger": "The device is not a go-eCharger.",
+            "not_ipv4_address": "Only IPv4 addresses are supported.",
+            "already_in_progress": "This charger is being set up already."
         },
         "error": {
             "cannot_connect": "Unable to connect to the charger. Check the address and that the local HTTP API (API v1) is enabled.",

@@ -872,6 +872,72 @@ async def step_remove(s):
               f"{charger['name']}: no more requests to the charger")
 
 
+async def discover(ha, charger, host="127.0.0.1", name="Garage"):
+    """Announce a simulated charger as found in the network (mDNS)."""
+    await ha.service("e2e_helper", "discover", {
+        "host": host, "port": charger["port"], "serial": f"9{charger['port']}", "name": name})
+    await asyncio.sleep(1)
+
+
+async def found(ha):
+    """Flows of chargers found in the network."""
+    flows = await ha.call({"type": "config_entries/flow/progress"})
+    return [f for f in flows if f["handler"] == "goecharger" and f["context"]["source"] == "zeroconf"]
+
+
+async def host_of(ha, entry_id):
+    """The address of a charger, as shown by "Reconfigure" (the flow is closed again)."""
+    _, r = await ha.post("/api/config/config_entries/flow",
+                         {"handler": "goecharger", "entry_id": entry_id})
+    host = next(f["description"]["suggested_value"] for f in r["data_schema"] if f["name"] == "host")
+    await ha.s.delete(f"http://127.0.0.1:8123/api/config/config_entries/flow/{r['flow_id']}",
+                      headers=ha.h)
+    return host
+
+
+async def step_discovery(s):
+    ha = HA(s, token())
+    c = {**APIV2, "name": "go-e-found", "p": "goecharger_go_e_found"}
+
+    title("Discovery: a charger is found in the network")
+    await discover(ha, APIV2)
+    flows = await found(ha)
+    check(len(flows) == 1, f"offered once: {len(flows)}")
+    check(flows and flows[0]["context"].get("title_placeholders") == {"name": "Garage"},
+          "card shows the name from the go-e app")
+    await discover(ha, APIV2)
+    check(len(await found(ha)) == 1, "announced twice: still offered once")
+
+    title("Discovery: add the found charger with a name")
+    _, r = await ha.get(f"/api/config/config_entries/flow/{flows[0]['flow_id']}")
+    check(r.get("step_id") == "zeroconf_confirm", f"form asks for the name: {r.get('step_id')}")
+    check(r.get("description_placeholders", {}).get("host") == "127.0.0.1:8702",
+          "form shows the address")
+    _, r = await ha.post(f"/api/config/config_entries/flow/{flows[0]['flow_id']}",
+                         {"name": c["name"]})
+    check(r.get("type") == "create_entry", f"charger added: {r.get('type')}")
+    check(await wait_loaded(ha, c), "loaded")
+    check(await wait_api(ha, c, "v2"), "API automatic: v2")
+    check(await ha.value(f"sensor.{c['p']}_car_status") not in (None, "unavailable"),
+          "sensors available")
+    check(await found(ha) == [], "no card left")
+    await discover(ha, APIV2)
+    check(await found(ha) == [], "set up: not offered again")
+
+    title("Discovery: the charger has a new IP address")
+    e = await entry(ha, c)
+    await discover(ha, APIV2, host="127.0.0.2")
+
+    async def moved():
+        return await host_of(ha, e["entry_id"]) == "127.0.0.2:8702"
+    check(await ha.wait(moved, 20, 1, what="new address"), "new address taken over")
+    check(await wait_loaded(ha, c), "reloaded at the new address")
+    before = (await sim(s, c["port"]))["requests"]
+    await refresh(ha, c)
+    check((await sim(s, c["port"]))["requests"] > before, "charger answers at the new address")
+    await remove(ha, c)
+
+
 async def _has(ha, issue_id):
     return issue_id in await ha.issues()
 
@@ -882,7 +948,7 @@ async def _gone(ha, issue_id):
 
 STEPS = {"add": step_add, "main": step_main, "offline_start": step_offline_start,
          "before_restart": step_before_restart, "after_restart": step_after_restart,
-         "remove": step_remove}
+         "remove": step_remove, "discovery": step_discovery}
 
 if __name__ == "__main__":
     run(STEPS[sys.argv[1]])

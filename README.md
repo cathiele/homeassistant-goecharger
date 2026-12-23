@@ -21,6 +21,7 @@ Monitor and control a [go-eCharger](https://go-e.com) wallbox from Home Assistan
 
 - Charging state, power, current, voltage, energy and temperature as sensors, with long-term statistics and for the energy dashboard
 - Allow or stop charging with a switch
+- Chargers in the network are found automatically
 - Change max current, absolute max current, charge limit, stop mode and cable lock mode on the dashboard or in automations
 - With the API v2: restart the charger
 - With the API v2: switch between 1 and 3 phases
@@ -73,7 +74,9 @@ The button opens the integration in the Marketplace (or in HACS). Or step by ste
 
 [![Open your Home Assistant instance and add the go-eCharger integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=goecharger)
 
-Settings → Devices & services → **Add integration** → **go-eCharger**. Add each charger this way.
+**Found automatically:** chargers in your network are found by themselves (they announce themselves via mDNS). Settings → Devices & services shows "Discovered: go-eCharger" with the name from the go-e app: choose **Add**, enter a name and the charger is added with the default settings (API automatic). If the IP address of a charger changes, it is updated by itself (not if the charger was set up with a hostname).
+
+**Manually:** Settings → Devices & services → **Add integration** → **go-eCharger**. Add each charger this way, e.g. if it is in another network.
 
 | Setting | Description |
 |---|---|
@@ -317,6 +320,7 @@ The status of each charger is read every 20 seconds (see Poll interval under [Co
 - Hardware v2 with firmware 042: the max current set by the integration may not be shown by the charger ([#84](https://github.com/cathiele/homeassistant-goecharger/issues/84)).
 - Chargers with firmware 60.x (hardware v3 and v4) send no temperature via the API v1: the temperature sensors are unknown. Use the API v2 to get them.
 - The charge limit set by the integration may not be shown in the go-e app ([#78](https://github.com/cathiele/homeassistant-goecharger/issues/78)).
+- Automatic discovery needs mDNS in the network of Home Assistant (not across VLANs without an mDNS repeater). Checked with firmware 60.6 (hardware v4); older chargers may not announce themselves: add them manually.
 
 ## Troubleshooting and reporting issues
 
