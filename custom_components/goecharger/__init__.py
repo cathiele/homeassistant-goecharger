@@ -46,7 +46,7 @@ CHARGE_LIMIT = "charge_limit"
 SET_MAX_CURRENT_ATTR = "max_current"
 CHARGER_NAME_ATTR = "charger_name"
 
-PLATFORMS = ["sensor", "switch", "number", "select", "button"]
+PLATFORMS = ["sensor", "switch", "number", "select", "button", "time"]
 
 
 def _to_int(value: Any) -> int:

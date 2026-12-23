@@ -27,7 +27,7 @@ Monitor and control a [go-eCharger](https://go-e.com) wallbox from Home Assistan
 - With the API v2: switch between 1 and 3 phases
 - With the API v2: force charging on or off
 - With the API v2: see why the charger charges or not
-- With the API v2: charging mode default, eco or next trip, and the highest price for eco
+- With the API v2: charging mode default, eco or Daily Trip, and the highest price for eco
 - With the API v2: charge with PV surplus in eco mode, from a set surplus
 - With the API v2: allowed current, charging duration and average power
 - With the API v2: energy of the session by source (PV, grid, battery, other)
@@ -109,6 +109,7 @@ The go-eCharger has two local HTTP APIs. Enable the one you use in the go-e app 
 | Charging mode | – | select `charging_mode` |
 | Eco: highest price | – | number `eco_max_price` |
 | Eco: PV surplus | – | switch `use_pv_surplus`, number `pv_starting_power` |
+| Daily Trip | – | time `daily_trip_time`, number `daily_trip_energy` |
 | Charging details | – | sensors `allowed_current`, `charging_duration`, `power_average` |
 | Energy by source | – | sensors `session_energy_solar`, `_grid`, `_battery`, `_other` |
 | Cable lock state | – | sensor `cable_lock_status` |
@@ -165,7 +166,9 @@ Each charger is a device with these entities. `<name>` is the name of the charge
 | `select.goecharger_<name>_cable_lock_mode` | Cable lock mode (configuration): `unlock_car_first` (locked while a car is connected), `automatic` (unlock when charging is finished), `locked` (always locked). |
 | `select.goecharger_<name>_force_state` | Force charging: `neutral` (the charger logic decides: schedule, eco mode, PV surplus), `off`, `on`. The switch "Allow charging" sets `off` or `neutral`. API v2 only. |
 | `select.goecharger_<name>_phase_mode` | Phase switching: `auto` (the charger switches, e.g. with PV surplus), `one` (1 phase), `three` (3 phases). Only chargers with phase switching (hardware v3 and newer), API v2 only. The charger pauses charging briefly when it switches. |
-| `select.goecharger_<name>_charging_mode` | Charging mode as in the go-e app: `default` (charge at once), `eco` (charge when the electricity price is low or with PV surplus), `next_trip` (charge the energy for the next trip in time; set the trip in the go-e app). API v2 only. |
+| `select.goecharger_<name>_charging_mode` | Charging mode as in the go-e app: `default` (charge at once), `eco` (charge when the electricity price is low or with PV surplus), `next_trip` (Daily Trip: charge the energy for the next trip in time, see the next two rows). API v2 only. |
+| `time.goecharger_<name>_daily_trip_time` | Daily Trip: departure time, in the time zone of the charger. API v2 only. |
+| `number.goecharger_<name>_daily_trip_energy` | Daily Trip: energy to charge until the departure, in kWh (0 to 100, 0.1 steps). API v2 only. |
 | `number.goecharger_<name>_eco_max_price` | Eco mode charges when the electricity price is below this price, in ct/kWh (-100 to 100, 0.1 steps). Needs a dynamic electricity tariff in the go-e app. API v2 only. |
 | `switch.goecharger_<name>_use_pv_surplus` | Eco mode also charges with PV surplus. The charger needs the PV data (go-e Controller or a supported inverter in the go-e app). API v2 only. |
 | `number.goecharger_<name>_pv_starting_power` | PV surplus in W from which eco mode starts charging (0 to 22,000 W, 10 W steps). API v2 only. |

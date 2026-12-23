@@ -141,6 +141,8 @@ async def setv(ha, entity, value):
         return (await ha.service("number", "set_value", {"entity_id": entity, "value": value}))[0]
     if domain == "select":
         return (await ha.service("select", "select_option", {"entity_id": entity, "option": value}))[0]
+    if domain == "time":
+        return (await ha.service("time", "set_value", {"entity_id": entity, "time": value}))[0]
     return (await ha.service("switch", f"turn_{value}", {"entity_id": entity}))[0]
 
 
@@ -172,6 +174,8 @@ V2_ENTITIES = {
     "eco_max_price": "number.{p}_eco_max_price",
     "use_pv_surplus": "switch.{p}_use_pv_surplus",
     "pv_starting_power": "number.{p}_pv_starting_power",
+    "daily_trip_time": "time.{p}_daily_trip_time",
+    "daily_trip_energy": "number.{p}_daily_trip_energy",
     "allowed_current": "sensor.{p}_allowed_current",
     "charging_duration": "sensor.{p}_charging_duration",
     "power_average": "sensor.{p}_power_average",
@@ -209,6 +213,7 @@ async def v2_features(ha, s):
     await v2_charging_mode(ha, s)
     await v2_eco_max_price(ha, s)
     await v2_pv_surplus(ha, s)
+    await v2_daily_trip(ha, s)
     await v2_charging_details(ha, s)
     await v2_energy_by_source(ha, s)
     await v2_cable_lock_status(ha, s)
@@ -294,6 +299,25 @@ async def v2_pv_surplus(ha, s):
     check(await num(ha, start) == 2300, "shown at once")
     check(await setv(ha, start, -5) != 200, "negative power refused")
     await setv(ha, start, 1400)
+
+
+async def v2_daily_trip(ha, s):
+    port, p = APIV2["port"], APIV2["p"]
+    departure, energy = f"time.{p}_daily_trip_time", f"number.{p}_daily_trip_energy"
+    title("API v2: Daily Trip")
+    check(await wait_value(ha, departure, "06:00:00"), "departure: 06:00")
+    check(await setv(ha, departure, "07:45:00") == 200, "departure 07:45")
+    check((await sim_state(s, port))["att"] == 27900, "charger: att 27900")
+    check(await ha.value(departure) == "07:45:00", "shown at once")
+    check(await setv(ha, departure, "25:00") != 200, "25:00 refused")
+    check(await num(ha, energy) == 18, "energy: 18 kWh")
+    check(await setv(ha, energy, 25.5) == 200, "energy 25.5 kWh")
+    check((await sim_state(s, port))["ate"] == 25500, "charger: ate 25500")
+    check(await num(ha, energy) == 25.5, "shown at once")
+    check(await setv(ha, energy, 500) != 200, "500 kWh refused")
+    check((await sim_state(s, port))["ate"] == 25500, "charger: unchanged")
+    await setv(ha, departure, "06:00:00")
+    await setv(ha, energy, 18)
 
 
 async def v2_charging_details(ha, s):
