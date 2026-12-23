@@ -1,6 +1,7 @@
 # AGENTS.md
 
 Instructions for AI coding agents (and humans) working on this repository.
+Explicit instructions of the user in the chat take precedence.
 
 ## Project
 
@@ -20,6 +21,23 @@ with HACS.
 - go-e API v2: [goecharger/go-eCharger-API-v2](https://github.com/goecharger/go-eCharger-API-v2),
   keys per firmware in `API_KEYS_FIRMWARE/`
 
+## Commands
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements_test.txt        # latest Home Assistant
+pip install -r requirements_test_min.txt    # or: lowest supported version
+pytest                                      # unit tests
+ruff check custom_components tests e2e      # lint (no new findings)
+```
+
+End-to-end test (a real Home Assistant with two simulated chargers); it also
+needs the frontend, see `.github/workflows/e2e.yaml`:
+
+```bash
+PY="$(which python)" e2e/run.sh
+```
+
 ## Principles
 
 ### No breaking changes (preferred)
@@ -35,10 +53,13 @@ with HACS.
     and what users have to do
   - the changelog / release notes
 
-### Lowest supported Home Assistant
+### Supported Home Assistant versions
 
-- Rule of thumb: the current release minus about one year (in 2026.12 the
-  lowest is 2025.11 or 2025.12).
+- From the version in `hacs.json` (`homeassistant`) to the latest release.
+  The code must work on all of them; for a changed API use a way that works
+  on old and new versions.
+- Rule of thumb for the lowest version: the current release minus about
+  one year (in 2026.12 the lowest is 2025.11 or 2025.12).
 - Test with the lowest supported version and with the latest
   (`requirements_test_min.txt` and `requirements_test.txt`).
 - Raise it regularly, in its own `chore:` PR, and remove the code that was
@@ -56,20 +77,39 @@ with HACS.
 ### Other
 
 - No protocol code here: requests and parsing belong in `aiogoecharger`.
+- `aiogoecharger` is pinned with `==` to a release on PyPI. A Git commit is
+  only used in a branch for a test on hardware.
 - Settings: how the charger is reached (address, API) in "Reconfigure";
   everything else in the options.
 - Values that only the API v2 has: create the entity only with the API v2
   (and if the charger reports the value), remove it otherwise.
-- Never commit personal data (serial number, SSID, MAC, IP, RFID cards,
-  cloud tokens). Fixtures are anonymized; diagnostics redact these values.
-- README and translations are for users: plain language, English and German.
-- Code comments, commits, PRs and docs are in English.
+- Docs follow the code in the same change: README, translations (en, de),
+  `quality_scale.yaml` and this file.
+- README and translations are for users: plain language.
+- Code, comments, commits, PRs and docs are in English.
+
+## Code
+
+- Comments are short and explain why, not what.
+- Keep `try` blocks small: only the call that can fail.
+- No `# pragma: no cover`: remove code that cannot be reached, test the rest.
+
+## Security and privacy
+
+- Never commit secrets or personal data (serial number, SSID, MAC, IP,
+  RFID cards, cloud tokens).
+- Test data is recorded from real chargers and anonymized, never invented;
+  note when and from which firmware it was recorded.
+- Diagnostics redact personal data; a test checks it.
+- Check user input in flows and services; report errors with
+  `ServiceValidationError` or `HomeAssistantError`, translated.
 
 ## Layout
 
 - `custom_components/goecharger/`
   - `coordinator.py`: polling, writes, API selection
-  - `config_flow.py`, `repairs.py`, `diagnostics.py`
+  - `config_flow.py`: setup, discovery, reconfigure, options, YAML import
+  - `repairs.py`, `diagnostics.py`, `quality_scale.yaml`
   - one file per platform: `sensor.py`, `number.py`, `select.py`, `switch.py`, ...
   - `translations/`, `icons.json`
 - `tests/`: unit tests with recorded charger fixtures
@@ -77,23 +117,29 @@ with HACS.
 
 ## Testing
 
-- Unit tests: `pytest` with `requirements_test_min.txt` (2025.11) and
-  `requirements_test.txt` (latest).
-- End-to-end: `e2e/run.sh` (also runs in GitHub Actions).
 - **Test in Home Assistant and read its log.** Every change runs in a real
   Home Assistant (`e2e/run.sh`, or on hardware). Errors and warnings in the
   log are fixed or explained in the PR, never ignored.
-- Change an existing test only when the change makes it fail on purpose. A
-  failing test means something broke until proven otherwise.
-- New behaviour gets new tests; where it makes sense also an E2E section.
+- Every fix and feature gets a test that fails without the change; check
+  that it does.
+- Tests guard against breaking things. Change an existing test only when the
+  change makes it fail on purpose, and say so in the commit. Never delete,
+  skip or weaken a test to get green.
+- Think of the edge cases: charger unreachable or answering later, API v1
+  and v2, missing or `None` values, unknown values of newer firmware,
+  entries created by older versions, YAML setup, reload, reconfigure,
+  options and removal, update from the last release.
+- No branches in tests: split them or use `pytest.mark.parametrize`.
+- Where it makes sense, extend the end-to-end test too.
 - Coverage: every module above 95 %, the config flow at 100 %, including
   error paths.
 - When a change affects a quality scale rule, update its status in
   `quality_scale.yaml` in the same PR.
-- Lint the changed files with `ruff`; add no new findings.
 
 ## Contributions
 
+- AI agents do not open PRs or issues and do not post comments on their
+  own: they prepare the branch and the text, a human reviews and sends it.
 - One branch and one PR per feature or fix; branch `<type>/<kebab-case>`.
 - PR title with a conventional prefix (`feat:`, `fix:`, `chore:`, `test:`,
   `docs:`); body with `## Problem`, `## Change`, `## Compatibility`,
