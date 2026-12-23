@@ -1,5 +1,7 @@
 """Platform for go-eCharger sensor integration."""
 import logging
+from typing import Any
+
 from homeassistant.const import (
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
     UnitOfFrequency,
@@ -12,7 +14,9 @@ from homeassistant.const import (
     UnitOfTime,
 )
 
-from homeassistant import core, config_entries
+from homeassistant import core
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 from homeassistant.const import EntityCategory
 from homeassistant.util import slugify
 from homeassistant.components.sensor import (
@@ -24,7 +28,7 @@ from homeassistant.components.sensor import (
 
 
 from .const import CONF_CHARGERS, DOMAIN, CONF_NAME, CONF_CORRECTION_FACTOR
-from .coordinator import entry_setting
+from .coordinator import GoeChargerConfigEntry, GoeChargerCoordinator, entry_setting
 from .entity import GoeChargerEntity, async_remove_unsupported
 from .v2 import CABLE_LOCK_STATES, CHARGING_REASONS
 from .status import (
@@ -48,7 +52,7 @@ PERCENT = PERCENTAGE
 
 _LOGGER = logging.getLogger(__name__)
 
-_sensorUnits = {
+_sensorUnits: dict[str, dict[str, str | None]] = {
     'charger_temp': {'unit': UnitOfTemperature.CELSIUS},
     'charger_temp0': {'unit': UnitOfTemperature.CELSIUS},
     'charger_temp1': {'unit': UnitOfTemperature.CELSIUS},
@@ -318,14 +322,16 @@ _v2Sensors = ['charging_reason', 'allowed_current', 'charging_duration', 'power_
               'cable_lock_status', 'wifi_signal', 'grid_frequency']
 
 
-def _create_sensors_for_charger(chargerName, coordinator, correctionFactor):
+def _create_sensors_for_charger(
+    chargerName: str, coordinator: GoeChargerCoordinator, correctionFactor: float
+) -> "list[GoeChargerSensor]":
     entities = []
 
     data = coordinator.data or {}
     for sensor in [*_sensors, *(s for s in _v2Sensors if s in data)]:
 
         _LOGGER.debug(f"adding Sensor: {sensor} for charger {chargerName}")
-        sensorUnit = _sensorUnits.get(sensor).get('unit') if _sensorUnits.get(sensor) else None
+        sensorUnit = _sensorUnits.get(sensor, {}).get('unit')
         sensorStateClass = _sensorStateClass.get(sensor)
         sensorDeviceClass = _sensorDeviceClass.get(sensor)
         entities.append(
@@ -341,9 +347,9 @@ def _create_sensors_for_charger(chargerName, coordinator, correctionFactor):
 
 async def async_setup_entry(
     hass: core.HomeAssistant,
-    config_entry: config_entries.ConfigEntry,
-    async_add_entities,
-):
+    config_entry: GoeChargerConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
     _LOGGER.debug("setup sensors...")
     config = config_entry.as_dict()["data"]
 
@@ -368,7 +374,12 @@ async def async_setup_entry(
     )
 
 
-async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
+async def async_setup_platform(
+    hass: core.HomeAssistant,
+    config: ConfigType,
+    async_add_entities: AddEntitiesCallback,
+    discovery_info: DiscoveryInfoType | None = None,
+) -> None:
     """Set up go-eCharger Sensor platform."""
     _LOGGER.debug("setup_platform")
     if discovery_info is None:
@@ -376,7 +387,7 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
 
     chargers = discovery_info[CONF_CHARGERS]
 
-    entities = []
+    entities: list[GoeChargerSensor] = []
     for charger in chargers:
         chargerName = charger[0][CONF_NAME]
         _LOGGER.debug(f"charger name: '{chargerName}'")
@@ -400,7 +411,17 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
 
 
 class GoeChargerSensor(GoeChargerEntity, SensorEntity):
-    def __init__(self, coordinator, entity_id, chargerName, attribute, unit, stateClass, deviceClass, correctionFactor):
+    def __init__(
+        self,
+        coordinator: GoeChargerCoordinator,
+        entity_id: str,
+        chargerName: str,
+        attribute: str,
+        unit: str | None,
+        stateClass: SensorStateClass | None,
+        deviceClass: SensorDeviceClass | None,
+        correctionFactor: float,
+    ) -> None:
         """Initialize the go-eCharger sensor."""
 
         super().__init__(coordinator, chargerName)
@@ -421,13 +442,13 @@ class GoeChargerSensor(GoeChargerEntity, SensorEntity):
 
 
     @property
-    def unique_id(self):
+    def unique_id(self) -> str:
         """Return the unique_id of the sensor."""
         return f"{self._chargername}_{self._attribute}"
 
 
     @property
-    def native_value(self):
+    def native_value(self) -> Any:
         """Return the value of the sensor."""
         if (self._attribute == 'energy_total_corrected'):
             return self.coordinator.data['energy_total'] * self.correctionFactor
