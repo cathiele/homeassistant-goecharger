@@ -165,6 +165,18 @@ async def test_repair_keep_api_v1(hass: HomeAssistant, chargers) -> None:
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
 
 
+async def test_repair_menu_names_its_step(
+    hass: HomeAssistant, chargers, caplog
+) -> None:
+    """The menu passes its step: Home Assistant 2027.5 refuses one without."""
+    entry = await _add(hass, "new", V2_HOST, None)
+    await hass.async_block_till_done()
+
+    await _fix(hass, f"api_v2_available_{entry.entry_id}", "use_v1")
+
+    assert "without passing a step_id" not in caplog.text
+
+
 async def test_no_repair_for_charger_without_api_v2(hass: HomeAssistant, chargers) -> None:
     """An old charger without API v2 gets no issue."""
     from homeassistant.helpers import issue_registry as ir

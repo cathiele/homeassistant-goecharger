@@ -27,6 +27,7 @@ class ApiVersionRepairFlow(RepairsFlow):
         issue = ir.async_get(self.hass).async_get_issue(DOMAIN, self.issue_id)
         placeholders = dict(issue.translation_placeholders or {}) if issue else {}
         return self.async_show_menu(
+            step_id="init",
             menu_options=[f"use_{option}" for option in self._options],
             description_placeholders=placeholders,
         )
