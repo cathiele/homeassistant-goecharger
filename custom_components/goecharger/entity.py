@@ -8,6 +8,7 @@ from aiogoecharger import GoeChargerError
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
@@ -45,17 +46,18 @@ class GoeChargerEntity(CoordinatorEntity[GoeChargerCoordinator]):
         super().__init__(coordinator)
         self._chargername = chargerName
         data = coordinator.data or {}
-        self._attr_device_info = {
+        # A TypedDict before Home Assistant 2026.12, a dataclass since
+        self._attr_device_info = DeviceInfo(
             # Kept as before: the device is identified by the charger name.
-            "identifiers": {(DOMAIN, chargerName)},
-            "name": chargerName,
-            "manufacturer": "go-e",
+            identifiers={(DOMAIN, chargerName)},
+            name=chargerName,
+            manufacturer="go-e",
             # Model and variant reported by the API v2
-            "model": model_name(coordinator.charger_status),
-            "sw_version": data.get("firmware"),
-            "serial_number": data.get("serial_number"),
-            "configuration_url": f"http://{coordinator.api.host}",
-        }
+            model=model_name(coordinator.charger_status),
+            sw_version=data.get("firmware"),
+            serial_number=data.get("serial_number"),
+            configuration_url=f"http://{coordinator.api.host}",
+        )
 
     @property
     def available(self) -> bool:

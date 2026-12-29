@@ -64,7 +64,6 @@ class Charger:
         self.att = 21600  # Daily Trip: departure in seconds since midnight
         self.ate = 18000  # Daily Trip: energy in Wh
         self.ids: dict | None = None  # PV data (ids), kept for 10 s like the charger
-        self.ids_ms = 0.0  # rbt when it was received (inva)
         self.ids_at = 0.0  # real time when it was received (rbt runs faster, SPEED)
         self.ids_count = 0
         self.limit_wh = 18000.0  # stored charge limit
@@ -192,7 +191,9 @@ class Charger:
             fup=self.fup, fst=self.fst, att=self.att, ate=self.ate,
             pgrid=(self.pv_data() or {}).get("pGrid"), ppv=(self.pv_data() or {}).get("pPv"),
             pakku=(self.pv_data() or {}).get("pAkku"), dsrc="custom" if self.pv_data() else None,
-            inva=round(self.ids_ms) if self.pv_data() else None,
+            # rbt runs faster (SPEED): inva such that rbt - inva is the real age
+            inva=(round(self.uptime_ms - (time.monotonic() - self.ids_at) * 1000)
+                  if self.pv_data() else None),
             # No PV data: the energy of the session is "other"
             whs=0, whg=0, whb=0, who=self.wh,
             cus=3 if self.plugged else 1,  # locked while a car is connected
@@ -220,7 +221,7 @@ class Charger:
             # Every 5 s: counted, not added to writes
             if not isinstance(value, dict) or not isinstance(value.get("pGrid"), (int, float)):
                 return "ids: tried to set api key with invalid json"
-            self.ids, self.ids_ms, self.ids_at = value, self.uptime_ms, time.monotonic()
+            self.ids, self.ids_at = value, time.monotonic()
             self.ids_count += 1
             return True
         self.writes.append(f"v2 {key}={json.dumps(value)}")

@@ -6,7 +6,7 @@ import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from .ha_test import MockConfigEntry
 
 from custom_components.goecharger.const import DOMAIN
 from custom_components.goecharger.coordinator import async_get_coordinators

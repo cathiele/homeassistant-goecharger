@@ -3,7 +3,7 @@
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from .ha_test import MockConfigEntry
 
 from custom_components.goecharger.const import DOMAIN
 from custom_components.goecharger.coordinator import async_get_coordinators

@@ -14,7 +14,7 @@ from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from .ha_test import MockConfigEntry
 
 from custom_components.goecharger.const import (
     CONF_CORRECTION_FACTOR,

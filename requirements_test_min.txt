@@ -1,5 +1,6 @@
 # Tests against the minimum Home Assistant version in hacs.json.
-# Keep pytest-homeassistant-custom-component in sync with it:
+# Keep pytest-homeassistant-custom-component in sync with it (from Home
+# Assistant 2026.11 on: pytest-homeassistant, same version as Home Assistant):
 # 0.13.336 = Home Assistant 2026.6.0
 pytest-homeassistant-custom-component==0.13.336
 aiogoecharger==0.3.0
