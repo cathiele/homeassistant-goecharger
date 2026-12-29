@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from .ha_test import MockConfigEntry
 
 from custom_components.goecharger.const import CONF_MAX_CURRENT_LIMIT, DOMAIN
 from custom_components.goecharger.coordinator import async_get_coordinators

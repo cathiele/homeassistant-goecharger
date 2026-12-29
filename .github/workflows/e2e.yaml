@@ -35,12 +35,18 @@ jobs:
           cache-dependency-glob: ${{ matrix.requirements }}
       - name: Install Home Assistant
         run: |
+          # In a virtual environment: since 2026.12 Home Assistant does not
+          # start outside one (or a container).
+          uv venv --python ${{ matrix.python-version }} "$RUNNER_TEMP/venv"
+          echo "VIRTUAL_ENV=$RUNNER_TEMP/venv" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          export VIRTUAL_ENV="$RUNNER_TEMP/venv" PATH="$RUNNER_TEMP/venv/bin:$PATH"
           # Home Assistant and the libraries from the test requirements, and
           # the frontend (without it Home Assistant starts in recovery mode).
           # uv instead of pip: much faster, packages cached between runs.
-          uv pip install --system -r ${{ matrix.requirements }}
+          uv pip install -r ${{ matrix.requirements }}
           constraints=$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')
-          uv pip install --system -r ${{ matrix.requirements }} \
+          uv pip install -r ${{ matrix.requirements }} \
             "$(grep '^home-assistant-frontend==' "$constraints")" -c "$constraints"
           python -c "from homeassistant.const import __version__; print('Home Assistant', __version__)"
       - name: Run the end-to-end test
